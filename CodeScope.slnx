@@ -1,0 +1,8 @@
+<Solution>
+  <Project Path="CodeScope.Analyzer/CodeScope.Analyzer.csproj" />
+  <Project Path="CodeScope.Application/CodeScope.Application.csproj" />
+  <Project Path="CodeScope.Domain/CodeScope.Domain.csproj" />
+  <Project Path="CodeScope.Infrastructure/CodeScope.Infrastructure.csproj" />
+  <Project Path="CodeScope.Tests/CodeScope.Tests.csproj" />
+  <Project Path="CodeScope.WebAPI/CodeScope.WebAPI.csproj" />
+</Solution>
