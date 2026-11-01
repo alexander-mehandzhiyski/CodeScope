@@ -519,5 +519,149 @@ namespace CodeScope.Tests.Analyzer
                 "Academix.Models.Student",
                 method.Parameters.First().Type);
         }
+
+        [Fact]
+        public void Analyze_ShouldDetectClassProperties()
+        {
+            string sourceCode = """
+        public class Student
+        {
+            public int Id { get; set; }
+
+            public string Name { get; set; }
+
+            private DateTime BirthDate { get; set; }
+        }
+        """;
+
+            var result = analyzer.Analyze(sourceCode);
+
+            var properties = result.Classes.First().Properties.ToList();
+
+            Assert.Equal(3, properties.Count);
+
+            Assert.Equal("Id", properties[0].Name);
+            Assert.Equal("int", properties[0].Type);
+            Assert.Equal("public", properties[0].Accessibility);
+
+            Assert.Equal("Name", properties[1].Name);
+            Assert.Equal("string", properties[1].Type);
+
+            Assert.Equal("BirthDate", properties[2].Name);
+            Assert.Equal("private", properties[2].Accessibility);
+        }
+
+        [Fact]
+        public void Analyze_ShouldDetectInterfaceProperties()
+        {
+            string sourceCode = """
+        public interface IStudent
+        {
+            int Id { get; set; }
+
+            string Name { get; }
+        }
+        """;
+
+            var result = analyzer.Analyze(sourceCode);
+
+            var properties = result.Interfaces.First().Properties.ToList();
+
+            Assert.Equal(2, properties.Count);
+
+            Assert.Equal("Id", properties[0].Name);
+            Assert.Equal("int", properties[0].Type);
+
+            Assert.Equal("Name", properties[1].Name);
+            Assert.Equal("string", properties[1].Type);
+
+            Assert.Equal("public", properties[0].Accessibility);
+        }
+
+        [Fact]
+        public void Analyze_ShouldReturnEmptyProperties_WhenClassHasNoProperties()
+        {
+            string sourceCode = """
+        public class Student
+        {
+            public void Study()
+            {
+            }
+        }
+        """;
+
+            var result = analyzer.Analyze(sourceCode);
+
+            Assert.Empty(result.Classes.First().Properties);
+        }
+
+        [Fact]
+        public void Analyze_ShouldDetectClassFields()
+        {
+            string sourceCode = """
+        public class Student
+        {
+            private int id;
+            public string name;
+            protected DateTime createdAt;
+        }
+        """;
+
+            var result = analyzer.Analyze(sourceCode);
+
+            var fields = result.Classes.First().Fields.ToList();
+
+            Assert.Equal(3, fields.Count);
+
+            Assert.Equal("id", fields[0].Name);
+            Assert.Equal("int", fields[0].Type);
+            Assert.Equal("private", fields[0].Accessibility);
+
+            Assert.Equal("name", fields[1].Name);
+            Assert.Equal("string", fields[1].Type);
+            Assert.Equal("public", fields[1].Accessibility);
+
+            Assert.Equal("createdAt", fields[2].Name);
+            Assert.Equal("DateTime", fields[2].Type);
+            Assert.Equal("protected", fields[2].Accessibility);
+        }
+
+        [Fact]
+        public void Analyze_ShouldDetectMultipleFieldsInSingleDeclaration()
+        {
+            string sourceCode = """
+        public class Student
+        {
+            private int age, grade, score;
+        }
+        """;
+
+            var result = analyzer.Analyze(sourceCode);
+
+            var fields = result.Classes.First().Fields.ToList();
+
+            Assert.Equal(3, fields.Count);
+
+            Assert.Contains(fields, f => f.Name == "age");
+            Assert.Contains(fields, f => f.Name == "grade");
+            Assert.Contains(fields, f => f.Name == "score");
+        }
+
+        [Fact]
+        public void Analyze_ShouldReturnEmptyFields_WhenClassHasNoFields()
+        {
+            string sourceCode = """
+        public class Student
+        {
+            public void Study()
+            {
+            }
+        }
+        """;
+
+            var result = analyzer.Analyze(sourceCode);
+
+            Assert.Empty(result.Classes.First().Fields);
+        }
     }
 }

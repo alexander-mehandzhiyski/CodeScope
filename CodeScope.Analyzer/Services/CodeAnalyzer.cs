@@ -66,7 +66,35 @@ namespace CodeScope.Analyzer.Services
                                     .Type?
                                     .ToDisplayString() ?? p.Type?.ToString() ?? string.Empty
                             })
-                        })
+                        }),
+
+                        Properties = c.Members
+                        .OfType<PropertyDeclarationSyntax>()
+                        .Select(p => new PropertyInfo
+                        {
+                            Name = p.Identifier.Text,
+
+                            Type = semanticModel
+                                .GetTypeInfo(p.Type)
+                                .Type?
+                                .ToDisplayString() ?? p.Type.ToString(),
+
+                            Accessibility = GetPropertyAccessibility(p)
+                        }),
+
+                        Fields = c.Members
+                        .OfType<FieldDeclarationSyntax>()
+                        .SelectMany(f => f.Declaration.Variables.Select(v => new FieldInfo
+                        {
+                            Name = v.Identifier.Text,
+
+                            Type = semanticModel
+                                .GetTypeInfo(f.Declaration.Type)
+                                .Type?
+                                .ToDisplayString() ?? f.Declaration.Type.ToString(),
+
+                            Accessibility = GetFieldAccessibility(f)
+                        }))
                         .ToList()
                     };
                 });
@@ -108,6 +136,19 @@ namespace CodeScope.Analyzer.Services
                                     .Type?
                                     .ToDisplayString() ?? p.Type?.ToString() ?? string.Empty
                             })
+                        }),
+                        Properties = i.Members
+                        .OfType<PropertyDeclarationSyntax>()
+                        .Select(p => new PropertyInfo
+                        {
+                            Name = p.Identifier.Text,
+
+                            Type = semanticModel
+                                .GetTypeInfo(p.Type)
+                                .Type?
+                                .ToDisplayString() ?? p.Type.ToString(),
+
+                            Accessibility = GetPropertyAccessibility(p)
                         })
                         .ToList()
                     };
@@ -153,6 +194,41 @@ namespace CodeScope.Analyzer.Services
                 m.IsKind(SyntaxKind.InternalKeyword));
 
             return modifier.IsKind(SyntaxKind.None) ? "Private": modifier.Text;
+        }
+
+        private static string GetPropertyAccessibility(PropertyDeclarationSyntax property)
+        {
+            var modifier = property.Modifiers
+                .FirstOrDefault(m =>
+                    m.IsKind(SyntaxKind.PublicKeyword) ||
+                    m.IsKind(SyntaxKind.PrivateKeyword) ||
+                    m.IsKind(SyntaxKind.ProtectedKeyword) ||
+                    m.IsKind(SyntaxKind.InternalKeyword));
+
+            if (!modifier.IsKind(SyntaxKind.None))
+            {
+                return modifier.Text;
+            }
+
+            return property.Ancestors()
+                .OfType<InterfaceDeclarationSyntax>()
+                .Any()
+                    ? "public"
+                    : "private";
+        }
+
+        private static string GetFieldAccessibility(FieldDeclarationSyntax field)
+        {
+            var modifier = field.Modifiers
+                .FirstOrDefault(m =>
+                    m.IsKind(SyntaxKind.PublicKeyword) ||
+                    m.IsKind(SyntaxKind.PrivateKeyword) ||
+                    m.IsKind(SyntaxKind.ProtectedKeyword) ||
+                    m.IsKind(SyntaxKind.InternalKeyword));
+
+            return modifier.IsKind(SyntaxKind.None)
+                ? "private"
+                : modifier.Text;
         }
     }
 }

@@ -10,5 +10,8 @@
 
         public IEnumerable<MethodInfo> Methods { get; set; }
             = new List<MethodInfo>();
+
+        public IEnumerable<PropertyInfo> Properties { get; set; }
+            = new List<PropertyInfo>();
     }
 }
