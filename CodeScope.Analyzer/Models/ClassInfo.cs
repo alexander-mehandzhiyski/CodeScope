@@ -19,5 +19,8 @@
 
         public IEnumerable<ConstructorInfo> Constructors { get; set; }
             = new List<ConstructorInfo>();
+
+        public IEnumerable<AttributeInfo> Attributes { get; set; }
+            = new List<AttributeInfo>();
     }
 }

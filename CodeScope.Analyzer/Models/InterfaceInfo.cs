@@ -13,5 +13,7 @@
 
         public IEnumerable<PropertyInfo> Properties { get; set; }
             = new List<PropertyInfo>();
+        public IEnumerable<AttributeInfo> Attributes { get; set; }
+            = new List<AttributeInfo>();
     }
 }

@@ -65,7 +65,8 @@ namespace CodeScope.Analyzer.Services
                                     .GetTypeInfo(p.Type!)
                                     .Type?
                                     .ToDisplayString() ?? p.Type?.ToString() ?? string.Empty
-                            })
+                            }),
+                            Attributes = GetAttributes(m.AttributeLists, semanticModel),
                         }),
 
                         Properties = c.Members
@@ -79,7 +80,8 @@ namespace CodeScope.Analyzer.Services
                                 .Type?
                                 .ToDisplayString() ?? p.Type.ToString(),
 
-                            Accessibility = GetPropertyAccessibility(p)
+                            Accessibility = GetPropertyAccessibility(p),
+                            Attributes = GetAttributes(p.AttributeLists, semanticModel),
                         }),
 
                         Fields = c.Members
@@ -93,7 +95,8 @@ namespace CodeScope.Analyzer.Services
                                 .Type?
                                 .ToDisplayString() ?? f.Declaration.Type.ToString(),
 
-                            Accessibility = GetFieldAccessibility(f)
+                            Accessibility = GetFieldAccessibility(f),
+                            Attributes = GetAttributes(f.AttributeLists, semanticModel),
                         })),
 
                         Constructors = c.Members
@@ -110,8 +113,10 @@ namespace CodeScope.Analyzer.Services
                                     .GetTypeInfo(p.Type!)
                                     .Type?
                                     .ToDisplayString() ?? p.Type?.ToString() ?? string.Empty
-                            })
-                        })
+                            }),
+                            Attributes = GetAttributes(ctor.AttributeLists, semanticModel),
+                        }),
+                        Attributes = GetAttributes(c.AttributeLists, semanticModel)
                         .ToList()
                     };
                 });
@@ -166,10 +171,265 @@ namespace CodeScope.Analyzer.Services
                                 .ToDisplayString() ?? p.Type.ToString(),
 
                             Accessibility = GetPropertyAccessibility(p)
-                        })
+                        }),
+                        Attributes = GetAttributes(i.AttributeLists, semanticModel)
                         .ToList()
                     };
                 });
+
+            var enums = root.DescendantNodes()
+                .OfType<EnumDeclarationSyntax>()
+                .Select(e =>
+                {
+                    var symbol = semanticModel.GetDeclaredSymbol(e);
+
+                    return new EnumInfo
+                    {
+                        Name = e.Identifier.Text,
+
+                        FullName = symbol?.ToDisplayString()
+                            ?? e.Identifier.Text,
+
+                        Namespace = string.Join(".",
+                            e.Ancestors()
+                                .OfType<BaseNamespaceDeclarationSyntax>()
+                                .Reverse()
+                                .Select(ns => ns.Name.ToString())),
+
+                        Members = e.Members
+                        .Select(m =>
+                        {
+                            var memberSymbol = semanticModel.GetDeclaredSymbol(m);
+
+                            return new EnumMemberInfo
+                            {
+                                Name = m.Identifier.Text,
+
+                                Value = memberSymbol?.ConstantValue?.ToString()
+                                    ?? string.Empty,
+                                Attributes = GetAttributes(m.AttributeLists, semanticModel)
+                            };
+                        })
+                        .ToList(),
+                        Attributes = GetAttributes(e.AttributeLists, semanticModel),
+                    };
+                });
+
+            var structs = root.DescendantNodes()
+                .OfType<StructDeclarationSyntax>()
+                .Select(s =>
+                {
+                    var symbol = semanticModel.GetDeclaredSymbol(s);
+
+                    return new StructInfo
+                    {
+                        Name = s.Identifier.Text,
+
+                        FullName = symbol?.ToDisplayString()
+                            ?? s.Identifier.Text,
+
+                        Namespace = string.Join(".",
+                            s.Ancestors()
+                                .OfType<BaseNamespaceDeclarationSyntax>()
+                                .Reverse()
+                                .Select(ns => ns.Name.ToString())),
+
+                        Methods = s.Members
+                            .OfType<MethodDeclarationSyntax>()
+                            .Select(m => new MethodInfo
+                            {
+                                Name = m.Identifier.Text,
+
+                                ReturnType = semanticModel.GetTypeInfo(m.ReturnType)
+                                    .Type?.ToDisplayString()
+                                    ?? m.ReturnType.ToString(),
+
+                                Accessibility = GetAccessibility(m),
+
+                                Parameters = m.ParameterList.Parameters
+                                    .Select(p => new ParameterInfo
+                                    {
+                                        Name = p.Identifier.Text,
+
+                                        Type = semanticModel.GetTypeInfo(p.Type!)
+                                            .Type?.ToDisplayString()
+                                            ?? p.Type!.ToString()
+                                    })
+                                    .ToList()
+                            })
+                            .ToList(),
+
+                                Properties = s.Members
+                                    .OfType<PropertyDeclarationSyntax>()
+                                    .Select(p => new PropertyInfo
+                                    {
+                                        Name = p.Identifier.Text,
+
+                                        Type = semanticModel.GetTypeInfo(p.Type)
+                                            .Type?.ToDisplayString()
+                                            ?? p.Type.ToString(),
+
+                                        Accessibility = GetPropertyAccessibility(p)
+                                    })
+                                    .ToList(),
+
+                                Fields = s.Members
+                                    .OfType<FieldDeclarationSyntax>()
+                                    .SelectMany(f => f.Declaration.Variables.Select(v =>
+                                        new FieldInfo
+                                        {
+                                            Name = v.Identifier.Text,
+
+                                            Type = semanticModel.GetTypeInfo(f.Declaration.Type)
+                                                .Type?.ToDisplayString()
+                                                ?? f.Declaration.Type.ToString(),
+
+                                            Accessibility = GetFieldAccessibility(f)
+                                        }))
+                                    .ToList(),
+
+                                Constructors = s.Members
+                                    .OfType<ConstructorDeclarationSyntax>()
+                                    .Select(ctor => new ConstructorInfo
+                                    {
+                                        Name = ctor.Identifier.Text,
+
+                                        Accessability = GetConstructorAccessibility(ctor),
+
+                                        Parameters = ctor.ParameterList.Parameters
+                                            .Select(p => new ParameterInfo
+                                            {
+                                                Name = p.Identifier.Text,
+
+                                                Type = semanticModel.GetTypeInfo(p.Type!)
+                                                    .Type?.ToDisplayString()
+                                                    ?? p.Type!.ToString()
+                                            })
+                                            .ToList()
+                                    })
+                                    .ToList(),
+                        Attributes = GetAttributes(s.AttributeLists, semanticModel),
+                    };
+                })
+                .ToList();
+
+            var records = root.DescendantNodes()
+                .OfType<RecordDeclarationSyntax>()
+                .Select(r =>
+                {
+                    var symbol = semanticModel.GetDeclaredSymbol(r);
+
+                    return new RecordInfo
+                    {
+                        Name = r.Identifier.Text,
+
+                        FullName = symbol?.ToDisplayString()
+                            ?? r.Identifier.Text,
+
+                        Namespace = string.Join(".",
+                            r.Ancestors()
+                                .OfType<BaseNamespaceDeclarationSyntax>()
+                                .Reverse()
+                                .Select(ns => ns.Name.ToString())),
+
+                        IsStruct = symbol?.IsValueType ?? false,
+
+                        Methods = r.Members
+                            .OfType<MethodDeclarationSyntax>()
+                            .Select(m => new MethodInfo
+                            {
+                                Name = m.Identifier.Text,
+
+                                ReturnType = semanticModel.GetTypeInfo(m.ReturnType)
+                                    .Type?.ToDisplayString()
+                                    ?? m.ReturnType.ToString(),
+
+                                Accessibility = GetAccessibility(m),
+
+                                Parameters = m.ParameterList.Parameters
+                                    .Select(p => new ParameterInfo
+                                    {
+                                        Name = p.Identifier.Text,
+
+                                        Type = semanticModel.GetTypeInfo(p.Type!)
+                                            .Type?.ToDisplayString()
+                                            ?? p.Type!.ToString()
+                                    })
+                                    .ToList()
+                            })
+                            .ToList(),
+
+                        Properties = (r.ParameterList is null
+                            ? Enumerable.Empty<PropertyInfo>()
+                            : r.ParameterList.Parameters
+                                .Where(p => !r.Members
+                                    .OfType<PropertyDeclarationSyntax>()
+                                    .Any(property => property.Identifier.Text == p.Identifier.Text))
+                                .Select(p => new PropertyInfo
+                                {
+                                    Name = p.Identifier.Text,
+
+                                    Type = semanticModel.GetTypeInfo(p.Type!)
+                                        .Type?.ToDisplayString()
+                                        ?? p.Type!.ToString(),
+
+                                    Accessibility = "public"
+                                }))
+                            .Concat(
+                                r.Members
+                                    .OfType<PropertyDeclarationSyntax>()
+                                    .Select(p => new PropertyInfo
+                                    {
+                                        Name = p.Identifier.Text,
+
+                                        Type = semanticModel.GetTypeInfo(p.Type)
+                                            .Type?.ToDisplayString()
+                                            ?? p.Type.ToString(),
+
+                                        Accessibility = GetPropertyAccessibility(p)
+                                    })
+                            )
+                            .ToList(),
+
+                        Fields = r.Members
+                            .OfType<FieldDeclarationSyntax>()
+                            .SelectMany(f => f.Declaration.Variables.Select(v =>
+                                new FieldInfo
+                                {
+                                    Name = v.Identifier.Text,
+
+                                    Type = semanticModel.GetTypeInfo(f.Declaration.Type)
+                                        .Type?.ToDisplayString()
+                                        ?? f.Declaration.Type.ToString(),
+
+                                    Accessibility = GetFieldAccessibility(f)
+                                }))
+                            .ToList(),
+
+                        Constructors = r.Members
+                            .OfType<ConstructorDeclarationSyntax>()
+                            .Select(ctor => new ConstructorInfo
+                            {
+                                Name = ctor.Identifier.Text,
+
+                                Accessability = GetConstructorAccessibility(ctor),
+
+                                Parameters = ctor.ParameterList.Parameters
+                                    .Select(p => new ParameterInfo
+                                    {
+                                        Name = p.Identifier.Text,
+
+                                        Type = semanticModel.GetTypeInfo(p.Type!)
+                                            .Type?.ToDisplayString()
+                                            ?? p.Type!.ToString()
+                                    })
+                                    .ToList()
+                            })
+                            .ToList(),
+                        Attributes = GetAttributes(r.AttributeLists, semanticModel),
+                    };
+                })
+                .ToList();
 
             var interfaceNames = interfaces
                 .Select(i => i.Name)
@@ -198,7 +458,15 @@ namespace CodeScope.Analyzer.Services
                 }) ?? Enumerable.Empty<InheritanceInfo>());
 
 
-            return new CodeAnalysisResult { Classes = classes, Interfaces = interfaces, Relationships = relationships };
+            return new CodeAnalysisResult
+            { 
+                Classes = classes, 
+                Interfaces = interfaces, 
+                Relationships = relationships, 
+                Enums = enums,
+                Structs = structs,
+                Records = records,
+            };
         }
 
         private static string GetAccessibility(MethodDeclarationSyntax method)
@@ -259,6 +527,29 @@ namespace CodeScope.Analyzer.Services
             return modifier.IsKind(SyntaxKind.None)
                 ? "private"
                 : modifier.Text;
+        }
+
+        private static IEnumerable<AttributeInfo> GetAttributes(SyntaxList<AttributeListSyntax> attributes, SemanticModel semanticModel)
+        {
+            return attributes
+                .SelectMany(list => list.Attributes)
+                .Select(attribute =>
+                {
+                    var symbol = semanticModel.GetSymbolInfo(attribute).Symbol;
+
+                    return new AttributeInfo
+                    {
+                        Name = symbol?.ContainingType.ToDisplayString()
+                            ?? attribute.Name.ToString(),
+
+                        Arguments = attribute.ArgumentList?.Arguments
+                            .Select(argument =>
+                                argument.Expression.ToString())
+                            .ToList()
+                            ?? new List<string>()
+                    };
+                })
+                .ToList();
         }
     }
 }

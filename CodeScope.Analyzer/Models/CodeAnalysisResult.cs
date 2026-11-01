@@ -16,5 +16,14 @@
 
         public IEnumerable<InheritanceInfo> Relationships { get; set; }
             = new List<InheritanceInfo>();
+
+        public IEnumerable<EnumInfo> Enums { get; set; }
+            = new List<EnumInfo>();
+
+        public IEnumerable<StructInfo> Structs { get; set; }
+            = new List<StructInfo>();
+
+        public IEnumerable<RecordInfo> Records { get; set; }
+            = new List<RecordInfo>();
     }
 }

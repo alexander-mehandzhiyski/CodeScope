@@ -8,5 +8,7 @@
 
         public IEnumerable<ParameterInfo> Parameters { get; set; }
             = new List<ParameterInfo>();
+        public IEnumerable<AttributeInfo> Attributes { get; set; }
+            = new List<AttributeInfo>();
     }
 }

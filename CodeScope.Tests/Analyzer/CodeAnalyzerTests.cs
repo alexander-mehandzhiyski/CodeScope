@@ -753,5 +753,563 @@ namespace CodeScope.Tests.Analyzer
 
             Assert.Empty(result.Classes.First().Constructors);
         }
+
+        [Fact]
+        public void Analyze_ShouldDetectEnum()
+        {
+            // Arrange
+            var sourceCode = """
+        public enum UserRole
+        {
+            Admin,
+            Teacher,
+            Student
+        }
+        """;
+
+            // Act
+            var result = analyzer.Analyze(sourceCode);
+
+            // Assert
+            Assert.Single(result.Enums);
+
+            var enumInfo = result.Enums.First();
+
+            Assert.Equal("UserRole", enumInfo.Name);
+            Assert.Equal(3, enumInfo.Members.Count());
+
+            Assert.Equal("Admin", enumInfo.Members.First().Name);
+        }
+
+        [Fact]
+        public void Analyze_ShouldDetectEnumMemberValues()
+        {
+            // Arrange
+            var sourceCode = """
+        public enum UserRole
+        {
+            Admin = 10,
+            Teacher = 20,
+            Student = 30
+        }
+        """;
+
+            // Act
+            var result = analyzer.Analyze(sourceCode);
+
+            // Assert
+            var members = result.Enums.First().Members.ToList();
+
+            Assert.Equal("10", members[0].Value);
+            Assert.Equal("20", members[1].Value);
+            Assert.Equal("30", members[2].Value);
+        }
+
+        [Fact]
+        public void Analyze_ShouldDetectImplicitEnumMemberValues()
+        {
+            // Arrange
+            var sourceCode = """
+        public enum UserRole
+        {
+            Admin,
+            Teacher,
+            Student
+        }
+        """;
+
+            // Act
+            var result = analyzer.Analyze(sourceCode);
+
+            // Assert
+            var members = result.Enums.First().Members.ToList();
+
+            Assert.Equal("0", members[0].Value);
+            Assert.Equal("1", members[1].Value);
+            Assert.Equal("2", members[2].Value);
+        }
+
+        [Fact]
+        public void Analyze_ShouldDetectEnumNamespaceAndFullName()
+        {
+            // Arrange
+            var sourceCode = """
+        namespace MyApp.Models;
+
+        public enum UserRole
+        {
+            Admin,
+            Student
+        }
+        """;
+
+            // Act
+            var result = analyzer.Analyze(sourceCode);
+
+            // Assert
+            var enumInfo = result.Enums.First();
+
+            Assert.Equal("UserRole", enumInfo.Name);
+            Assert.Equal("MyApp.Models", enumInfo.Namespace);
+            Assert.Equal("MyApp.Models.UserRole", enumInfo.FullName);
+        }
+
+        [Fact]
+        public void Analyze_ShouldReturnEmptyEnums_WhenNoEnumsExist()
+        {
+            // Arrange
+            var sourceCode = """
+        public class Student
+        {
+            public string Name { get; set; }
+        }
+        """;
+
+            // Act
+            var result = analyzer.Analyze(sourceCode);
+
+            // Assert
+            Assert.Empty(result.Enums);
+        }
+
+        [Fact]
+        public void Analyze_ShouldDetectStruct()
+        {
+            // Arrange
+            var sourceCode = """
+        public struct Point
+        {
+            public int X { get; set; }
+            public int Y { get; set; }
+        }
+        """;
+
+            // Act
+            var result = analyzer.Analyze(sourceCode);
+
+            // Assert
+            Assert.Single(result.Structs);
+
+            var structInfo = result.Structs.First();
+
+            Assert.Equal("Point", structInfo.Name);
+            Assert.Equal(2, structInfo.Properties.Count());
+        }
+
+        [Fact]
+        public void Analyze_ShouldDetectStructMethods()
+        {
+            // Arrange
+            var sourceCode = """
+        public struct Point
+        {
+            public double CalculateDistance()
+            {
+                return 0;
+            }
+        }
+        """;
+
+            // Act
+            var result = analyzer.Analyze(sourceCode);
+
+            // Assert
+            var structInfo = result.Structs.First();
+
+            Assert.Single(structInfo.Methods);
+
+            Assert.Equal("CalculateDistance", structInfo.Methods.First().Name);
+            Assert.Equal("double", structInfo.Methods.First().ReturnType);
+        }
+
+        [Fact]
+        public void Analyze_ShouldDetectStructFields()
+        {
+            // Arrange
+            var sourceCode = """
+        public struct Point
+        {
+            public int X;
+            private int Y;
+        }
+        """;
+
+            // Act
+            var result = analyzer.Analyze(sourceCode);
+
+            // Assert
+            var fields = result.Structs.First().Fields.ToList();
+
+            Assert.Equal(2, fields.Count);
+            Assert.Equal("X", fields[0].Name);
+            Assert.Equal("Y", fields[1].Name);
+        }
+
+        [Fact]
+        public void Analyze_ShouldDetectStructConstructors()
+        {
+            // Arrange
+            var sourceCode = """
+        public struct Point
+        {
+            public int X;
+            public int Y;
+
+            public Point(int x, int y)
+            {
+                X = x;
+                Y = y;
+            }
+        }
+        """;
+
+            // Act
+            var result = analyzer.Analyze(sourceCode);
+
+            // Assert
+            var constructor = result.Structs.First().Constructors.First();
+
+            Assert.Equal("Point", constructor.Name);
+            Assert.Equal(2, constructor.Parameters.Count());
+            Assert.Equal("x", constructor.Parameters.First().Name);
+        }
+
+        [Fact]
+        public void Analyze_ShouldDetectStructNamespaceAndFullName()
+        {
+            // Arrange
+            var sourceCode = """
+        namespace MyApp.Models;
+
+        public struct Point
+        {
+            public int X;
+            public int Y;
+        }
+        """;
+
+            // Act
+            var result = analyzer.Analyze(sourceCode);
+
+            // Assert
+            var structInfo = result.Structs.First();
+
+            Assert.Equal("Point", structInfo.Name);
+            Assert.Equal("MyApp.Models", structInfo.Namespace);
+            Assert.Equal("MyApp.Models.Point", structInfo.FullName);
+        }
+
+        [Fact]
+        public void Analyze_ShouldReturnEmptyStructs_WhenNoStructsExist()
+        {
+            // Arrange
+            var sourceCode = """
+        public class Student
+        {
+            public string Name { get; set; }
+        }
+        """;
+
+            // Act
+            var result = analyzer.Analyze(sourceCode);
+
+            // Assert
+            Assert.Empty(result.Structs);
+        }
+
+        [Fact]
+        public void Analyze_ShouldDetectRecord()
+        {
+            // Arrange
+            var sourceCode = """
+        public record Student
+        {
+            public string Name { get; set; }
+            public int Age { get; set; }
+        }
+        """;
+
+            // Act
+            var result = analyzer.Analyze(sourceCode);
+
+            // Assert
+            Assert.Single(result.Records);
+
+            var record = result.Records.First();
+
+            Assert.Equal("Student", record.Name);
+            Assert.False(record.IsStruct);
+            Assert.Equal(2, record.Properties.Count());
+        }
+
+        [Fact]
+        public void Analyze_ShouldDetectRecordStruct()
+        {
+            // Arrange
+            var sourceCode = """
+        public record struct Point
+        {
+            public int X { get; set; }
+            public int Y { get; set; }
+        }
+        """;
+
+            // Act
+            var result = analyzer.Analyze(sourceCode);
+
+            // Assert
+            var record = result.Records.First();
+
+            Assert.Equal("Point", record.Name);
+            Assert.True(record.IsStruct);
+            Assert.Equal(2, record.Properties.Count());
+        }
+
+        [Fact]
+        public void Analyze_ShouldDetectRecordMethods()
+        {
+            // Arrange
+            var sourceCode = """
+        public record Student
+        {
+            public string GetDescription()
+            {
+                return "Student";
+            }
+        }
+        """;
+
+            // Act
+            var result = analyzer.Analyze(sourceCode);
+
+            // Assert
+            var record = result.Records.First();
+
+            Assert.Single(record.Methods);
+            Assert.Equal("GetDescription", record.Methods.First().Name);
+            Assert.Equal("string", record.Methods.First().ReturnType);
+        }
+
+        [Fact]
+        public void Analyze_ShouldDetectRecordNamespaceAndFullName()
+        {
+            // Arrange
+            var sourceCode = """
+        namespace MyApp.Models;
+
+        public record Student
+        {
+            public string Name { get; set; }
+        }
+        """;
+
+            // Act
+            var result = analyzer.Analyze(sourceCode);
+
+            // Assert
+            var record = result.Records.First();
+
+            Assert.Equal("Student", record.Name);
+            Assert.Equal("MyApp.Models", record.Namespace);
+            Assert.Equal("MyApp.Models.Student", record.FullName);
+        }
+
+        [Fact]
+        public void Analyze_ShouldDetectPositionalRecordParameters()
+        {
+            // Arrange
+            var sourceCode = """
+        public record Student(string Name, int Age);
+        """;
+
+            // Act
+            var result = analyzer.Analyze(sourceCode);
+
+            // Assert
+            var record = result.Records.First();
+
+            Assert.Equal(2, record.Properties.Count());
+
+            Assert.Contains(record.Properties,
+                p => p.Name == "Name" && p.Type == "string");
+
+            Assert.Contains(record.Properties,
+                p => p.Name == "Age" && p.Type == "int");
+        }
+
+        [Fact]
+        public void Analyze_ShouldNotDuplicatePositionalRecordProperties()
+        {
+            // Arrange
+            var sourceCode = """
+        public record Student(string Name, int Age)
+        {
+            public string Name { get; init; } = Name;
+        }
+        """;
+
+            // Act
+            var result = analyzer.Analyze(sourceCode);
+
+            // Assert
+            var properties = result.Records.First().Properties.ToList();
+
+            Assert.Equal(2, properties.Count);
+            Assert.Single(properties, p => p.Name == "Name");
+            Assert.Single(properties, p => p.Name == "Age");
+        }
+
+        [Fact]
+        public void Analyze_ShouldDetectPositionalAndAdditionalRecordProperties()
+        {
+            // Arrange
+            var sourceCode = """
+        public record Student(string Name, int Age)
+        {
+            public string Email { get; set; }
+        }
+        """;
+
+            // Act
+            var result = analyzer.Analyze(sourceCode);
+
+            // Assert
+            var properties = result.Records.First().Properties.ToList();
+
+            Assert.Equal(3, properties.Count);
+
+            Assert.Contains(properties, p => p.Name == "Name" && p.Type == "string");
+            Assert.Contains(properties, p => p.Name == "Age" && p.Type == "int");
+            Assert.Contains(properties, p => p.Name == "Email" && p.Type == "string");
+        }
+
+        [Fact]
+        public void Analyze_ShouldDetectClassAttributes()
+        {
+            // Arrange
+            var sourceCode = """
+        [System.Obsolete]
+        public class Student
+        {
+        }
+        """;
+
+            // Act
+            var result = analyzer.Analyze(sourceCode);
+
+            // Assert
+            var classInfo = result.Classes.First();
+
+            Assert.Single(classInfo.Attributes);
+
+            Assert.Equal(
+                "System.ObsoleteAttribute",
+                classInfo.Attributes.First().Name);
+        }
+
+        [Fact]
+        public void Analyze_ShouldDetectMethodAttributes()
+        {
+            // Arrange
+            var sourceCode = """
+        public class Student
+        {
+            [System.Obsolete]
+            public void Register()
+            {
+            }
+        }
+        """;
+
+            // Act
+            var result = analyzer.Analyze(sourceCode);
+
+            // Assert
+            var method = result.Classes.First().Methods.First();
+
+            Assert.Single(method.Attributes);
+
+            Assert.Equal(
+                "System.ObsoleteAttribute",
+                method.Attributes.First().Name);
+        }
+
+        [Fact]
+        public void Analyze_ShouldDetectPropertyAttributes()
+        {
+            // Arrange
+            var sourceCode = """
+        public class Student
+        {
+            [System.Obsolete]
+            public string Name { get; set; }
+        }
+        """;
+
+            // Act
+            var result = analyzer.Analyze(sourceCode);
+
+            // Assert
+            var property = result.Classes.First().Properties.First();
+
+            Assert.Single(property.Attributes);
+
+            Assert.Equal(
+                "System.ObsoleteAttribute",
+                property.Attributes.First().Name);
+        }
+
+        [Fact]
+        public void Analyze_ShouldDetectAttributeArguments()
+        {
+            // Arrange
+            var sourceCode = """
+        [System.Obsolete("Use another class", true)]
+        public class Student
+        {
+        }
+        """;
+
+            // Act
+            var result = analyzer.Analyze(sourceCode);
+
+            // Assert
+            var attribute = result.Classes.First().Attributes.First();
+
+            var arguments = attribute.Arguments.ToList();
+
+            Assert.Equal(2, arguments.Count);
+            Assert.Equal("\"Use another class\"", arguments[0]);
+            Assert.Equal("true", arguments[1]);
+        }
+
+        [Fact]
+        public void Analyze_ShouldDetectEnumMemberAttributes()
+        {
+            // Arrange
+            var sourceCode = """
+        public enum UserRole
+        {
+            [System.Obsolete]
+            Admin,
+
+            Student
+        }
+        """;
+
+            // Act
+            var result = analyzer.Analyze(sourceCode);
+
+            // Assert
+            var members = result.Enums.First().Members.ToList();
+
+            Assert.Single(members[0].Attributes);
+
+            Assert.Equal(
+                "System.ObsoleteAttribute",
+                members[0].Attributes.First().Name);
+
+            Assert.Empty(members[1].Attributes);
+        }
     }
 }
