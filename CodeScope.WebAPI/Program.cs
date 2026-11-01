@@ -4,6 +4,8 @@ namespace CodeScope.WebAPI
     using Analyzer.Services;
     using CodeScope.Application.Abstractions;
     using CodeScope.Application.Services;
+    using CodeScope.Infrastructure.Persistence;
+    using Microsoft.EntityFrameworkCore;
 
     public class Program
     {
@@ -22,6 +24,9 @@ namespace CodeScope.WebAPI
 
             builder.Services.AddScoped<ICodeAnalyzer, CodeAnalyzer>();
             builder.Services.AddScoped<IAnalysisService, AnalysisService>();
+
+            builder.Services.AddDbContext<ApplicationDbContext>(options =>
+                options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
 
             // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
             builder.Services.AddOpenApi();
