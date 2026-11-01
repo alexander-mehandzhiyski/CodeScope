@@ -14,48 +14,103 @@ namespace CodeScope.Analyzer.Services
 
             CompilationUnitSyntax root = syntaxTree.GetCompilationUnitRoot();
 
+            var trustedAssemblies = (string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!;
+
+            var references = trustedAssemblies
+                .Split(Path.PathSeparator)
+                .Select(path => MetadataReference.CreateFromFile(path));
+
+            var compilation = CSharpCompilation.Create(
+                "CodeScopeAnalysis",
+                new[] { syntaxTree },
+                references,
+                new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+
+            var semanticModel = compilation.GetSemanticModel(syntaxTree);
+
             var classes = root.DescendantNodes()
                 .OfType<ClassDeclarationSyntax>()
-                .Select(c => new ClassInfo
+                .Select(c => 
                 {
-                    Name = c.Identifier.Text,
+                    var symbol = semanticModel.GetDeclaredSymbol(c);
 
-                    Namespace = string.Join(".",
-                    c.Ancestors()
-                    .OfType<BaseNamespaceDeclarationSyntax>()
-                    .Reverse()
-                    .Select(n => n.Name.ToString())),
-
-                    Methods = c.Members
-                    .OfType<MethodDeclarationSyntax>()
-                    .Select(m => new MethodInfo
+                    return new ClassInfo
                     {
-                        Name = m.Identifier.Text,
-                        ReturnType = m.ReturnType.ToString(),
-                        Accessibility = GetAccessibility(m)
-                    })
-                    .ToList()
+                        Name = c.Identifier.Text,
+
+                        FullName = symbol?.ToDisplayString() ?? string.Empty,
+                        
+                        Namespace = string.Join(".",
+                        c.Ancestors()
+                            .OfType<BaseNamespaceDeclarationSyntax>()
+                            .Reverse()
+                            .Select(ns => ns.Name.ToString())),
+
+                        Methods = c.Members
+                        .OfType<MethodDeclarationSyntax>()
+                        .Select(m => new MethodInfo
+                        {
+                            Name = m.Identifier.Text,
+                            ReturnType = semanticModel
+                            .GetTypeInfo(m.ReturnType)
+                            .Type?
+                            .ToDisplayString() ?? m.ReturnType.ToString(),
+                            Accessibility = GetAccessibility(m),
+
+                            Parameters = m.ParameterList.Parameters
+                            .Select(p => new ParameterInfo
+                            {
+                                Name = p.Identifier.Text,
+                                Type = semanticModel
+                                    .GetTypeInfo(p.Type!)
+                                    .Type?
+                                    .ToDisplayString() ?? p.Type?.ToString() ?? string.Empty
+                            })
+                        })
+                        .ToList()
+                    };
                 });
 
             var interfaces = root.DescendantNodes()
                 .OfType<InterfaceDeclarationSyntax>()
-                .Select(i => new InterfaceInfo
+                .Select(i => 
                 {
-                    Name = i.Identifier.Text,
-                    Namespace = string.Join(".",
-                    i.Ancestors()
-                    .OfType<BaseNamespaceDeclarationSyntax>()
-                    .Reverse()
-                    .Select(n => n.Name.ToString())),
-                    Methods = i.Members
-                    .OfType<MethodDeclarationSyntax>()
-                    .Select(m => new MethodInfo
+                    var symbol = semanticModel.GetDeclaredSymbol(i);
+
+                    return new InterfaceInfo
                     {
-                        Name = m.Identifier.Text,
-                        ReturnType = m.ReturnType.ToString(),
-                        Accessibility = GetAccessibility(m)
-                    })
-                    .ToList()
+                        Name = i.Identifier.Text,
+
+                        FullName = symbol?.ToDisplayString() ?? string.Empty,
+
+                        Namespace = string.Join(".",
+                        i.Ancestors()
+                            .OfType<BaseNamespaceDeclarationSyntax>()
+                            .Reverse()
+                            .Select(ns => ns.Name.ToString())),
+
+                                    Methods = i.Members
+                        .OfType<MethodDeclarationSyntax>()
+                        .Select(m => new MethodInfo
+                        {
+                            Name = m.Identifier.Text,
+                            ReturnType = semanticModel
+                                .GetTypeInfo(m.ReturnType)
+                                .Type?
+                                .ToDisplayString() ?? m.ReturnType.ToString(),
+                            Accessibility = GetAccessibility(m),
+                            Parameters = m.ParameterList.Parameters
+                            .Select(p => new ParameterInfo
+                            {
+                                Name = p.Identifier.Text,
+                                Type = semanticModel
+                                    .GetTypeInfo(p.Type!)
+                                    .Type?
+                                    .ToDisplayString() ?? p.Type?.ToString() ?? string.Empty
+                            })
+                        })
+                        .ToList()
+                    };
                 });
 
             var interfaceNames = interfaces
@@ -64,14 +119,24 @@ namespace CodeScope.Analyzer.Services
 
             var relationships = root.DescendantNodes()
                 .OfType<ClassDeclarationSyntax>()
-                .SelectMany(c => c.BaseList?.Types.Select(baseType => new InheritanceInfo
+                .SelectMany(c => c.BaseList?.Types.Select(baseType =>
                 {
-                    SourceType = c.Identifier.Text,
-                    TargetType = baseType.Type.ToString(),
+                    var symbol = semanticModel
+                        .GetSymbolInfo(baseType.Type)
+                        .Symbol as INamedTypeSymbol;
 
-                    RelationshipType = interfaceNames.Contains(baseType.Type.ToString())
-                        ? "Implementation"
-                        : "Inheritance"
+                    return new InheritanceInfo
+                    {
+                        SourceType = semanticModel
+                            .GetDeclaredSymbol(c)?
+                            .ToDisplayString() ?? string.Empty,
+
+                        TargetType = symbol?.ToDisplayString() ?? string.Empty,
+
+                        RelationshipType = symbol?.TypeKind == TypeKind.Interface
+                            ? "Implementation"
+                            : "Inheritance"
+                    };
                 }) ?? Enumerable.Empty<InheritanceInfo>());
 
 

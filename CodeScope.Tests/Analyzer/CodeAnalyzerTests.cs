@@ -303,5 +303,221 @@ namespace CodeScope.Tests.Analyzer
 
             Assert.Empty(result.Relationships);
         }
+
+        [Fact]
+        public void Analyze_ShouldDetectClassFullName()
+        {
+            string sourceCode = """
+        namespace Academix.Services;
+
+        public class StudentService
+        {
+        }
+        """;
+
+            var result = analyzer.Analyze(sourceCode);
+
+            var studentService = result.Classes.First();
+
+            Assert.Equal(
+                "Academix.Services.StudentService",
+                studentService.FullName);
+        }
+
+        [Fact]
+        public void Analyze_ShouldDetectInterfaceFullName()
+        {
+            string sourceCode = """
+        namespace Academix.Services;
+
+        public interface IStudentService
+        {
+        }
+        """;
+
+            var result = analyzer.Analyze(sourceCode);
+
+            var studentService = result.Interfaces.First();
+
+            Assert.Equal(
+                "Academix.Services.IStudentService",
+                studentService.FullName);
+        }
+
+        [Fact]
+        public void Analyze_ShouldDetectFullyQualifiedRelationshipNames()
+        {
+            string sourceCode = """
+        namespace Academix.Data
+        {
+            public interface IRepository
+            {
+            }
+
+            public class StudentRepository : IRepository
+            {
+            }
+        }
+        """;
+
+            var result = analyzer.Analyze(sourceCode);
+
+            var relationship = Assert.Single(result.Relationships);
+
+            Assert.Equal(
+                "Academix.Data.StudentRepository",
+                relationship.SourceType);
+
+            Assert.Equal(
+                "Academix.Data.IRepository",
+                relationship.TargetType);
+
+            Assert.Equal(
+                "Implementation",
+                relationship.RelationshipType);
+        }
+
+        [Fact]
+        public void Analyze_ShouldDetectSemanticReturnTypes()
+        {
+            string sourceCode = """
+        public class StudentService
+        {
+            public int GetAge()
+            {
+                return 18;
+            }
+
+            public string GetName()
+            {
+                return "Alex";
+            }
+
+            public void Save()
+            {
+            }
+        }
+        """;
+
+            var result = analyzer.Analyze(sourceCode);
+
+            var methods = result.Classes.First().Methods.ToList();
+
+            Assert.Equal("int", methods[0].ReturnType);
+            Assert.Equal("string", methods[1].ReturnType);
+            Assert.Equal("void", methods[2].ReturnType);
+        }
+
+        [Fact]
+        public void Analyze_ShouldDetectFullyQualifiedReturnType()
+        {
+            string sourceCode = """
+        namespace Academix.Models
+        {
+            public class Student
+            {
+            }
+        }
+
+        namespace Academix.Services
+        {
+            public class StudentService
+            {
+                public Academix.Models.Student GetStudent()
+                {
+                    return new Academix.Models.Student();
+                }
+            }
+        }
+        """;
+
+            var result = analyzer.Analyze(sourceCode);
+
+            var studentService = result.Classes
+                .First(c => c.Name == "StudentService");
+
+            var method = studentService.Methods.First();
+
+            Assert.Equal(
+                "Academix.Models.Student",
+                method.ReturnType);
+        }
+
+        [Fact]
+        public void Analyze_ShouldDetectMethodParameters()
+        {
+            string sourceCode = """
+        public class StudentService
+        {
+            public void CreateStudent(string name, int age)
+            {
+            }
+        }
+        """;
+
+            var result = analyzer.Analyze(sourceCode);
+
+            var method = result.Classes.First().Methods.First();
+
+            Assert.Equal(2, method.Parameters.Count());
+
+            Assert.Equal("name", method.Parameters.ElementAt(0).Name);
+            Assert.Equal("string", method.Parameters.ElementAt(0).Type);
+
+            Assert.Equal("age", method.Parameters.ElementAt(1).Name);
+            Assert.Equal("int", method.Parameters.ElementAt(1).Type);
+        }
+
+        [Fact]
+        public void Analyze_ShouldReturnEmptyParameters_WhenMethodHasNoParameters()
+        {
+            string sourceCode = """
+        public class StudentService
+        {
+            public void Save()
+            {
+            }
+        }
+        """;
+
+            var result = analyzer.Analyze(sourceCode);
+
+            var method = result.Classes.First().Methods.First();
+
+            Assert.Empty(method.Parameters);
+        }
+
+        [Fact]
+        public void Analyze_ShouldDetectFullyQualifiedParameterType()
+        {
+            string sourceCode = """
+        namespace Academix.Models
+        {
+            public class Student
+            {
+            }
+        }
+
+        namespace Academix.Services
+        {
+            public class StudentService
+            {
+                public void Create(Academix.Models.Student student)
+                {
+                }
+            }
+        }
+        """;
+
+            var result = analyzer.Analyze(sourceCode);
+
+            var method = result.Classes
+                .First(c => c.Name == "StudentService")
+                .Methods.First();
+
+            Assert.Equal(
+                "Academix.Models.Student",
+                method.Parameters.First().Type);
+        }
     }
 }

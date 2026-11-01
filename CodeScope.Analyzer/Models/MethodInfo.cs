@@ -7,5 +7,8 @@
         public string ReturnType { get; set; } = null!;
 
         public string Accessibility { get; set; } = null!;
+
+        public IEnumerable<ParameterInfo> Parameters { get; set; }
+            = new List<ParameterInfo>();
     }
 }
