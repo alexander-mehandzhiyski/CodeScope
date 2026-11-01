@@ -663,5 +663,95 @@ namespace CodeScope.Tests.Analyzer
 
             Assert.Empty(result.Classes.First().Fields);
         }
+
+        [Fact]
+        public void Analyze_ShouldDetectConstructors()
+        {
+            string sourceCode = """
+        public class Student
+        {
+            public Student()
+            {
+            }
+
+            private Student(string name)
+            {
+            }
+        }
+        """;
+
+            var result = analyzer.Analyze(sourceCode);
+
+            var constructors = result.Classes.First().Constructors.ToList();
+
+            Assert.Equal(2, constructors.Count);
+
+            Assert.Equal("Student", constructors[0].Name);
+            Assert.Equal("public", constructors[0].Accessability);
+
+            Assert.Equal("Student", constructors[1].Name);
+            Assert.Equal("private", constructors[1].Accessability);
+        }
+
+        [Fact]
+        public void Analyze_ShouldDetectConstructorParameters()
+        {
+            string sourceCode = """
+        public class Student
+        {
+            public Student(string name, int age)
+            {
+            }
+        }
+        """;
+
+            var result = analyzer.Analyze(sourceCode);
+
+            var constructor = result.Classes.First()
+                .Constructors.First();
+
+            Assert.Equal(2, constructor.Parameters.Count());
+
+            Assert.Equal("name", constructor.Parameters.ElementAt(0).Name);
+            Assert.Equal("string", constructor.Parameters.ElementAt(0).Type);
+
+            Assert.Equal("age", constructor.Parameters.ElementAt(1).Name);
+            Assert.Equal("int", constructor.Parameters.ElementAt(1).Type);
+        }
+
+        [Fact]
+        public void Analyze_ShouldReturnEmptyParameters_WhenConstructorHasNoParameters()
+        {
+            string sourceCode = """
+        public class Student
+        {
+            public Student()
+            {
+            }
+        }
+        """;
+
+            var result = analyzer.Analyze(sourceCode);
+
+            var constructor = result.Classes.First()
+                .Constructors.First();
+
+            Assert.Empty(constructor.Parameters);
+        }
+
+        [Fact]
+        public void Analyze_ShouldReturnEmptyConstructors_WhenClassHasNoExplicitConstructor()
+        {
+            string sourceCode = """
+        public class Student
+        {
+            public int Id { get; set; }
+        }
+        """;
+
+            var result = analyzer.Analyze(sourceCode);
+
+            Assert.Empty(result.Classes.First().Constructors);
+        }
     }
 }

@@ -94,7 +94,24 @@ namespace CodeScope.Analyzer.Services
                                 .ToDisplayString() ?? f.Declaration.Type.ToString(),
 
                             Accessibility = GetFieldAccessibility(f)
-                        }))
+                        })),
+
+                        Constructors = c.Members
+                        .OfType<ConstructorDeclarationSyntax>()
+                        .Select(ctor => new ConstructorInfo
+                        {
+                            Name = ctor.Identifier.Text,
+                            Accessability = GetConstructorAccessibility(ctor),
+                            Parameters = ctor.ParameterList.Parameters
+                            .Select(p => new ParameterInfo
+                            {
+                                Name = p.Identifier.Text,
+                                Type = semanticModel
+                                    .GetTypeInfo(p.Type!)
+                                    .Type?
+                                    .ToDisplayString() ?? p.Type?.ToString() ?? string.Empty
+                            })
+                        })
                         .ToList()
                     };
                 });
@@ -226,6 +243,19 @@ namespace CodeScope.Analyzer.Services
                     m.IsKind(SyntaxKind.ProtectedKeyword) ||
                     m.IsKind(SyntaxKind.InternalKeyword));
 
+            return modifier.IsKind(SyntaxKind.None)
+                ? "private"
+                : modifier.Text;
+        }
+
+        private static string GetConstructorAccessibility(ConstructorDeclarationSyntax constructor)
+        {
+            var modifier = constructor.Modifiers
+                .FirstOrDefault(m =>
+                    m.IsKind(SyntaxKind.PublicKeyword) ||
+                    m.IsKind(SyntaxKind.PrivateKeyword) ||
+                    m.IsKind(SyntaxKind.ProtectedKeyword) ||
+                    m.IsKind(SyntaxKind.InternalKeyword));
             return modifier.IsKind(SyntaxKind.None)
                 ? "private"
                 : modifier.Text;

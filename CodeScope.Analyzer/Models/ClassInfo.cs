@@ -16,5 +16,8 @@
 
         public IEnumerable<FieldInfo> Fields { get; set; }
             = new List<FieldInfo>();
+
+        public IEnumerable<ConstructorInfo> Constructors { get; set; }
+            = new List<ConstructorInfo>();
     }
 }
