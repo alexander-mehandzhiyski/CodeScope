@@ -25,5 +25,8 @@
 
         public IEnumerable<RecordInfo> Records { get; set; }
             = new List<RecordInfo>();
+
+        public IEnumerable<DependancyInfo> Dependancies { get; set; }
+            = new List<DependancyInfo>();
     }
 }

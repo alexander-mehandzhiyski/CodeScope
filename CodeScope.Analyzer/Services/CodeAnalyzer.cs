@@ -8,6 +8,7 @@ namespace CodeScope.Analyzer.Services
 {
     public class CodeAnalyzer : ICodeAnalyzer
     {
+        private readonly DependancyAnalyzer dependencyAnalyzer = new();
         public CodeAnalysisResult Analyze(string sourceCode)
         {
             SyntaxTree syntaxTree = CSharpSyntaxTree.ParseText(sourceCode);
@@ -67,6 +68,8 @@ namespace CodeScope.Analyzer.Services
                                     .ToDisplayString() ?? p.Type?.ToString() ?? string.Empty
                             }),
                             Attributes = GetAttributes(m.AttributeLists, semanticModel),
+                            GenericParameters = GetGenericParameters(m.TypeParameterList, semanticModel)
+                                .ToList()
                         }),
 
                         Properties = c.Members
@@ -116,8 +119,11 @@ namespace CodeScope.Analyzer.Services
                             }),
                             Attributes = GetAttributes(ctor.AttributeLists, semanticModel),
                         }),
-                        Attributes = GetAttributes(c.AttributeLists, semanticModel)
-                        .ToList()
+                        Attributes = GetAttributes(c.AttributeLists, semanticModel),
+                        GenericParameters = GetGenericParameters(c.TypeParameterList, semanticModel),
+                        Indexers = GetIndexers(c.Members
+                            .OfType<IndexerDeclarationSyntax>()
+                            .ToList(), semanticModel)
                     };
                 });
 
@@ -157,7 +163,9 @@ namespace CodeScope.Analyzer.Services
                                     .GetTypeInfo(p.Type!)
                                     .Type?
                                     .ToDisplayString() ?? p.Type?.ToString() ?? string.Empty
-                            })
+                            }),
+                            GenericParameters = GetGenericParameters(i.TypeParameterList, semanticModel)
+                                .ToList()
                         }),
                         Properties = i.Members
                         .OfType<PropertyDeclarationSyntax>()
@@ -172,8 +180,10 @@ namespace CodeScope.Analyzer.Services
 
                             Accessibility = GetPropertyAccessibility(p)
                         }),
-                        Attributes = GetAttributes(i.AttributeLists, semanticModel)
-                        .ToList()
+                        Attributes = GetAttributes(i.AttributeLists, semanticModel),
+                        GenericParameters = GetGenericParameters(i.TypeParameterList, semanticModel),
+                        Indexers = GetIndexers(i.Members.OfType<IndexerDeclarationSyntax>().ToList(), semanticModel)
+                            .ToList()
                     };
                 });
 
@@ -254,7 +264,8 @@ namespace CodeScope.Analyzer.Services
                                         Type = semanticModel.GetTypeInfo(p.Type!)
                                             .Type?.ToDisplayString()
                                             ?? p.Type!.ToString()
-                                    })
+                                    }),
+                                GenericParameters = GetGenericParameters(m.TypeParameterList, semanticModel)
                                     .ToList()
                             })
                             .ToList(),
@@ -309,6 +320,11 @@ namespace CodeScope.Analyzer.Services
                                     })
                                     .ToList(),
                         Attributes = GetAttributes(s.AttributeLists, semanticModel),
+                        GenericParameters = GetGenericParameters(s.TypeParameterList, semanticModel),
+                        Indexers = GetIndexers(s.Members
+                            .OfType<IndexerDeclarationSyntax>()
+                            .ToList(), semanticModel)
+                            .ToList()
                     };
                 })
                 .ToList();
@@ -354,7 +370,9 @@ namespace CodeScope.Analyzer.Services
                                         Type = semanticModel.GetTypeInfo(p.Type!)
                                             .Type?.ToDisplayString()
                                             ?? p.Type!.ToString()
-                                    })
+                                    }),
+
+                                GenericParameters = GetGenericParameters(m.TypeParameterList, semanticModel)
                                     .ToList()
                             })
                             .ToList(),
@@ -427,6 +445,11 @@ namespace CodeScope.Analyzer.Services
                             })
                             .ToList(),
                         Attributes = GetAttributes(r.AttributeLists, semanticModel),
+                        GenericParameters = GetGenericParameters(r.TypeParameterList, semanticModel),
+                        Indexers = GetIndexers(r.Members
+                            .OfType<IndexerDeclarationSyntax>()
+                            .ToList(), semanticModel)
+                            .ToList()
                     };
                 })
                 .ToList();
@@ -457,6 +480,7 @@ namespace CodeScope.Analyzer.Services
                     };
                 }) ?? Enumerable.Empty<InheritanceInfo>());
 
+            var dependacies = dependencyAnalyzer.Analyze(root, semanticModel);
 
             return new CodeAnalysisResult
             { 
@@ -466,6 +490,7 @@ namespace CodeScope.Analyzer.Services
                 Enums = enums,
                 Structs = structs,
                 Records = records,
+                Dependancies = dependacies
             };
         }
 
@@ -550,6 +575,120 @@ namespace CodeScope.Analyzer.Services
                     };
                 })
                 .ToList();
+        }
+
+        private static IEnumerable<GenericParameterInfo> GetGenericParameters(TypeParameterListSyntax? parameterList,SemanticModel semanticModel)
+        {
+            if (parameterList is null)
+            {
+                return Enumerable.Empty<GenericParameterInfo>();
+            }
+
+            return parameterList.Parameters
+                .Select(parameter =>
+                {
+                    var symbol = semanticModel.GetDeclaredSymbol(parameter);
+
+                    var constraints = new List<string>();
+
+                    var constraintClause = parameter.Parent?.Parent
+                        is TypeDeclarationSyntax declaration
+                            ? declaration.ConstraintClauses.FirstOrDefault(
+                                clause => clause.Name.Identifier.Text == parameter.Identifier.Text)
+                            : null;
+
+                    if (constraintClause is not null)
+                    {
+                        foreach (var constraint in constraintClause.Constraints)
+                        {
+                            if (constraint is TypeConstraintSyntax typeConstraint)
+                            {
+                                var typeSymbol = semanticModel
+                                    .GetTypeInfo(typeConstraint.Type).Type;
+
+                                constraints.Add(
+                                    typeSymbol?.ToDisplayString()
+                                    ?? typeConstraint.Type.ToString());
+                            }
+                            else
+                            {
+                                constraints.Add(constraint.ToString());
+                            }
+                        }
+                    }
+
+                    return new GenericParameterInfo
+                    {
+                        Name = parameter.Identifier.Text,
+                        Constraints = constraints
+                    };
+                })
+                .ToList();
+        }
+
+        private static IEnumerable<string> GetSyntaxConstraints(TypeParameterSyntax parameter)
+        {
+            return parameter.Parent?.Parent is TypeDeclarationSyntax declaration
+                ? declaration.ConstraintClauses
+                    .Where(clause => clause.Name.Identifier.Text == parameter.Identifier.Text)
+                    .SelectMany(clause => clause.Constraints)
+                    .Select(constraint => constraint.ToString())
+                    .ToList()
+                : Enumerable.Empty<string>();
+        }
+
+        private static IEnumerable<IndexerInfo> GetIndexers(IEnumerable<IndexerDeclarationSyntax> indexers, SemanticModel semanticModel)
+        {
+            return indexers
+                .Select(indexer => new IndexerInfo
+                {
+                    Name = indexer.ThisKeyword.Text,
+
+                    Type = semanticModel.GetTypeInfo(indexer.Type)
+                        .Type?.ToDisplayString()
+                        ?? indexer.Type.ToString(),
+
+                    Accessibility = GetIndexerAccessibility(indexer),
+
+                    Parameters = indexer.ParameterList.Parameters
+                        .Select(p => new ParameterInfo
+                        {
+                            Name = p.Identifier.Text,
+
+                            Type = semanticModel.GetTypeInfo(p.Type!)
+                                .Type?.ToDisplayString()
+                                ?? p.Type!.ToString()
+                        })
+                        .ToList(),
+
+                    HasGetter = indexer.AccessorList?.Accessors
+                        .Any(a => a.IsKind(SyntaxKind.GetAccessorDeclaration))
+                        ?? false,
+
+                    HasSetter = indexer.AccessorList?.Accessors
+                        .Any(a =>
+                            a.IsKind(SyntaxKind.SetAccessorDeclaration) ||
+                            a.IsKind(SyntaxKind.InitAccessorDeclaration))
+                        ?? false,
+
+                    Attributes = GetAttributes(
+                        indexer.AttributeLists,
+                        semanticModel)
+                })
+                .ToList();
+        }
+
+        private static string GetIndexerAccessibility(IndexerDeclarationSyntax indexer)
+        {
+            var modifier = indexer.Modifiers.FirstOrDefault(m =>
+                m.IsKind(SyntaxKind.PublicKeyword) ||
+                m.IsKind(SyntaxKind.PrivateKeyword) ||
+                m.IsKind(SyntaxKind.ProtectedKeyword) ||
+                m.IsKind(SyntaxKind.InternalKeyword));
+
+            return modifier.IsKind(SyntaxKind.None)
+                ? "private"
+                : modifier.Text;
         }
     }
 }

@@ -22,5 +22,9 @@
 
         public IEnumerable<AttributeInfo> Attributes { get; set; }
             = new List<AttributeInfo>();
+        public IEnumerable<GenericParameterInfo> GenericParameters { get; set; }
+            = new List<GenericParameterInfo>();
+        public IEnumerable<IndexerInfo> Indexers { get; set; }
+            = new List<IndexerInfo>();
     }
 }

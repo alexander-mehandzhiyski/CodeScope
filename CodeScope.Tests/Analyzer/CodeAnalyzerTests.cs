@@ -1,4 +1,5 @@
-﻿using CodeScope.Analyzer.Services;
+﻿using CodeScope.Analyzer.Models;
+using CodeScope.Analyzer.Services;
 
 namespace CodeScope.Tests.Analyzer
 {
@@ -1310,6 +1311,685 @@ namespace CodeScope.Tests.Analyzer
                 members[0].Attributes.First().Name);
 
             Assert.Empty(members[1].Attributes);
+        }
+
+        [Fact]
+        public void Analyze_ShouldDetectClassGenericParameters()
+        {
+            // Arrange
+            var sourceCode = """
+        public class Repository<T>
+        {
+        }
+        """;
+
+            // Act
+            var result = analyzer.Analyze(sourceCode);
+
+            // Assert
+            var genericParameter = result.Classes.First()
+                .GenericParameters.First();
+
+            Assert.Equal("T", genericParameter.Name);
+            Assert.Empty(genericParameter.Constraints);
+        }
+
+        [Fact]
+        public void Analyze_ShouldDetectMultipleGenericParameters()
+        {
+            // Arrange
+            var sourceCode = """
+        public class Dictionary<TKey, TValue>
+        {
+        }
+        """;
+
+            // Act
+            var result = analyzer.Analyze(sourceCode);
+
+            // Assert
+            var parameters = result.Classes.First()
+                .GenericParameters.ToList();
+
+            Assert.Equal(2, parameters.Count);
+            Assert.Equal("TKey", parameters[0].Name);
+            Assert.Equal("TValue", parameters[1].Name);
+        }
+
+        [Fact]
+        public void Analyze_ShouldDetectMethodGenericParameters()
+        {
+            // Arrange
+            var sourceCode = """
+        public class Repository
+        {
+            public T GetById<T>(int id)
+            {
+                return default!;
+            }
+        }
+        """;
+
+            // Act
+            var result = analyzer.Analyze(sourceCode);
+
+            // Assert
+            var method = result.Classes.First().Methods.First();
+
+            Assert.Single(method.GenericParameters);
+            Assert.Equal("T", method.GenericParameters.First().Name);
+        }
+
+        [Fact]
+        public void Analyze_ShouldDetectGenericTypeConstraints()
+        {
+            // Arrange
+            var sourceCode = """
+    using System;
+
+    public class Repository<T>
+        where T : IDisposable
+    {
+    }
+    """;
+
+            // Act
+            var result = analyzer.Analyze(sourceCode);
+
+            // Assert
+            var parameter = result.Classes.First()
+                .GenericParameters.First();
+
+            Assert.Contains("System.IDisposable", parameter.Constraints);
+        }
+
+        [Fact]
+        public void Analyze_ShouldDetectMultipleGenericConstraints()
+        {
+            // Arrange
+            var sourceCode = """
+    using System;
+
+    public class Repository<T>
+        where T : class, IDisposable, new()
+    {
+    }
+    """;
+
+            // Act
+            var result = analyzer.Analyze(sourceCode);
+
+            // Assert
+            var constraints = result.Classes.First()
+                .GenericParameters.First()
+                .Constraints.ToList();
+
+            Assert.Contains("class", constraints);
+            Assert.Contains("System.IDisposable", constraints);
+            Assert.Contains("new()", constraints);
+        }
+
+        [Fact]
+        public void Analyze_ShouldDetectInterfaceGenericParameters()
+        {
+            // Arrange
+            var sourceCode = """
+        public interface IRepository<T>
+        {
+        }
+        """;
+
+            // Act
+            var result = analyzer.Analyze(sourceCode);
+
+            // Assert
+            var parameter = result.Interfaces.First()
+                .GenericParameters.First();
+
+            Assert.Equal("T", parameter.Name);
+        }
+
+        [Fact]
+        public void Analyze_ShouldReturnEmptyGenericParameters_WhenClassIsNotGeneric()
+        {
+            // Arrange
+            var sourceCode = """
+        public class Student
+        {
+        }
+        """;
+
+            // Act
+            var result = analyzer.Analyze(sourceCode);
+
+            // Assert
+            Assert.Empty(result.Classes.First().GenericParameters);
+        }
+
+        [Fact]
+        public void Analyze_ShouldDetectStructGenericParameters()
+        {
+            // Arrange
+            var sourceCode = """
+        public struct Container<T>
+        {
+            public T Value { get; set; }
+        }
+        """;
+
+            // Act
+            var result = analyzer.Analyze(sourceCode);
+
+            // Assert
+            var parameter = result.Structs.First()
+                .GenericParameters.First();
+
+            Assert.Equal("T", parameter.Name);
+        }
+
+        [Fact]
+        public void Analyze_ShouldDetectRecordGenericParameters()
+        {
+            // Arrange
+            var sourceCode = """
+        public record Response<T>(T Data);
+        """;
+
+            // Act
+            var result = analyzer.Analyze(sourceCode);
+
+            // Assert
+            var parameter = result.Records.First()
+                .GenericParameters.First();
+
+            Assert.Equal("T", parameter.Name);
+        }
+
+        [Fact]
+        public void Analyze_ShouldDetectClassIndexer()
+        {
+            // Arrange
+            var sourceCode = """
+        public class StudentCollection
+        {
+            public string this[int index]
+            {
+                get => "Student";
+                set { }
+            }
+        }
+        """;
+
+            // Act
+            var result = analyzer.Analyze(sourceCode);
+
+            // Assert
+            var indexer = result.Classes.First().Indexers.First();
+
+            Assert.Equal("this", indexer.Name);
+            Assert.Equal("string", indexer.Type);
+            Assert.Equal("public", indexer.Accessibility);
+            Assert.True(indexer.HasGetter);
+            Assert.True(indexer.HasSetter);
+            Assert.Single(indexer.Parameters);
+            Assert.Equal("index", indexer.Parameters.First().Name);
+            Assert.Equal("int", indexer.Parameters.First().Type);
+        }
+
+        [Fact]
+        public void Analyze_ShouldDetectIndexerWithGetterOnly()
+        {
+            // Arrange
+            var sourceCode = """
+        public class StudentCollection
+        {
+            public string this[int index]
+            {
+                get => "Student";
+            }
+        }
+        """;
+
+            // Act
+            var result = analyzer.Analyze(sourceCode);
+
+            // Assert
+            var indexer = result.Classes.First().Indexers.First();
+
+            Assert.True(indexer.HasGetter);
+            Assert.False(indexer.HasSetter);
+        }
+
+        [Fact]
+        public void Analyze_ShouldDetectIndexerWithInit()
+        {
+            // Arrange
+            var sourceCode = """
+        public class StudentCollection
+        {
+            public string this[int index]
+            {
+                get => "Student";
+                init { }
+            }
+        }
+        """;
+
+            // Act
+            var result = analyzer.Analyze(sourceCode);
+
+            // Assert
+            var indexer = result.Classes.First().Indexers.First();
+
+            Assert.True(indexer.HasGetter);
+            Assert.True(indexer.HasSetter);
+        }
+
+        [Fact]
+        public void Analyze_ShouldDetectInterfaceIndexer()
+        {
+            // Arrange
+            var sourceCode = """
+        public interface IStudentCollection
+        {
+            string this[int index] { get; }
+        }
+        """;
+
+            // Act
+            var result = analyzer.Analyze(sourceCode);
+
+            // Assert
+            var indexer = result.Interfaces.First().Indexers.First();
+
+            Assert.Equal("string", indexer.Type);
+            Assert.True(indexer.HasGetter);
+            Assert.False(indexer.HasSetter);
+        }
+
+        [Fact]
+        public void Analyze_ShouldDetectStructIndexer()
+        {
+            // Arrange
+            var sourceCode = """
+        public struct NumberCollection
+        {
+            public int this[int index]
+            {
+                get => index;
+            }
+        }
+        """;
+
+            // Act
+            var result = analyzer.Analyze(sourceCode);
+
+            // Assert
+            var indexer = result.Structs.First().Indexers.First();
+
+            Assert.Equal("int", indexer.Type);
+            Assert.True(indexer.HasGetter);
+        }
+
+        [Fact]
+        public void Analyze_ShouldReturnEmptyIndexers_WhenClassHasNoIndexers()
+        {
+            // Arrange
+            var sourceCode = """
+        public class Student
+        {
+            public string Name { get; set; }
+        }
+        """;
+
+            // Act
+            var result = analyzer.Analyze(sourceCode);
+
+            // Assert
+            Assert.Empty(result.Classes.First().Indexers);
+        }
+
+        [Fact]
+        public void Analyze_ShouldDetectFieldDependency()
+        {
+            // Arrange
+            var sourceCode = """
+        public class StudentRepository
+        {
+        }
+
+        public class StudentService
+        {
+            private StudentRepository repository;
+        }
+        """;
+
+            // Act
+            var result = analyzer.Analyze(sourceCode);
+
+            // Assert
+            var dependency = Assert.Single(result.Dependancies);
+
+            Assert.Equal("StudentService", dependency.SourceType);
+            Assert.Equal("StudentRepository", dependency.TargetType);
+            Assert.Equal("Field", dependency.DependancyType);
+        }
+
+        [Fact]
+        public void Analyze_ShouldDetectPropertyDependency()
+        {
+            var sourceCode = """
+        public class StudentRepository
+        {
+        }
+
+        public class StudentService
+        {
+            public StudentRepository Repository { get; set; }
+        }
+        """;
+
+            var result = analyzer.Analyze(sourceCode);
+
+            var dependency = Assert.Single(result.Dependancies);
+
+            Assert.Equal("StudentService", dependency.SourceType);
+            Assert.Equal("StudentRepository", dependency.TargetType);
+            Assert.Equal("Property", dependency.DependancyType);
+        }
+
+        [Fact]
+        public void Analyze_ShouldDetectConstructorDependency()
+        {
+            var sourceCode = """
+        public class StudentRepository
+        {
+        }
+
+        public class StudentService
+        {
+            private readonly StudentRepository repository;
+
+            public StudentService(StudentRepository repository)
+            {
+                this.repository = repository;
+            }
+        }
+        """;
+
+            var result = analyzer.Analyze(sourceCode);
+
+            DependancyInfo dependency = Assert.Single(result.Dependancies, d => d.DependancyType == "Constructor");
+
+            Assert.Equal("StudentService", dependency.SourceType);
+            Assert.Equal("StudentRepository", dependency.TargetType);
+            Assert.Equal("Constructor", dependency.DependancyType);
+        }
+
+        [Fact]
+        public void Analyze_ShouldDetectMethodParameterDependency()
+        {
+            var sourceCode = """
+        public class StudentRepository
+        {
+        }
+
+        public class StudentService
+        {
+            public void Save(StudentRepository repository)
+            {
+            }
+        }
+        """;
+
+            var result = analyzer.Analyze(sourceCode);
+
+            DependancyInfo dependency = Assert.Single(
+                result.Dependancies,
+                d => d.DependancyType == "MethodParameter");
+
+            Assert.Equal("StudentService", dependency.SourceType);
+            Assert.Equal("StudentRepository", dependency.TargetType);
+            Assert.Equal("MethodParameter", dependency.DependancyType);
+        }
+
+        [Fact]
+        public void Analyze_ShouldDetectMethodReturnTypeDependency()
+        {
+            var sourceCode = """
+        public class Student
+        {
+        }
+
+        public class StudentService
+        {
+            public Student GetStudent()
+            {
+                return new Student();
+            }
+        }
+        """;
+
+            var result = analyzer.Analyze(sourceCode);
+
+            DependancyInfo dependency = Assert.Single(
+                result.Dependancies,
+                d => d.DependancyType == "MethodReturnType");
+
+            Assert.Equal("StudentService", dependency.SourceType);
+            Assert.Equal("Student", dependency.TargetType);
+            Assert.Equal("MethodReturnType", dependency.DependancyType);
+        }
+
+        [Fact]
+        public void Analyze_ShouldDetectLocalVariableDependency()
+        {
+            var sourceCode = """
+        public class StudentRepository
+        {
+        }
+
+        public class StudentService
+        {
+            public void Process()
+            {
+                StudentRepository repository =
+                    new StudentRepository();
+            }
+        }
+        """;
+
+            var result = analyzer.Analyze(sourceCode);
+
+            DependancyInfo dependency = Assert.Single(
+                result.Dependancies,
+                d => d.DependancyType == "LocalVariable");
+
+            Assert.Equal("StudentService", dependency.SourceType);
+            Assert.Equal("StudentRepository", dependency.TargetType);
+            Assert.Equal("LocalVariable", dependency.DependancyType);
+        }
+
+        [Fact]
+        public void Analyze_ShouldDetectObjectCreationDependency()
+        {
+            var sourceCode = """
+        public class StudentRepository
+        {
+        }
+
+        public class StudentService
+        {
+            public void Process()
+            {
+                var repository = new StudentRepository();
+            }
+        }
+        """;
+
+            var result = analyzer.Analyze(sourceCode);
+
+            DependancyInfo dependency = Assert.Single(
+                result.Dependancies,
+                d => d.DependancyType == "ObjectCreation");
+
+            Assert.Equal("StudentService", dependency.SourceType);
+            Assert.Equal("StudentRepository", dependency.TargetType);
+            Assert.Equal("ObjectCreation", dependency.DependancyType);
+        }
+
+        [Fact]
+        public void Analyze_ShouldDetectFieldDependencyFromArray()
+        {
+            var sourceCode = """
+        public class StudentRepository
+        {
+        }
+
+        public class StudentService
+        {
+            private StudentRepository[] repositories;
+        }
+        """;
+
+            var result = analyzer.Analyze(sourceCode);
+
+            var dependency = Assert.Single(
+                result.Dependancies,
+                d => d.DependancyType == "Field");
+
+            Assert.Equal("StudentService", dependency.SourceType);
+            Assert.Equal("StudentRepository", dependency.TargetType);
+        }
+
+        [Fact]
+        public void Analyze_ShouldDetectFieldDependencyFromGenericType()
+        {
+            var sourceCode = """
+        using System.Collections.Generic;
+
+        public class StudentRepository
+        {
+        }
+
+        public class StudentService
+        {
+            private List<StudentRepository> repositories;
+        }
+        """;
+
+            var result = analyzer.Analyze(sourceCode);
+
+            var dependency = Assert.Single(
+                result.Dependancies,
+                d => d.DependancyType == "Field");
+
+            Assert.Equal("StudentService", dependency.SourceType);
+            Assert.Equal("StudentRepository", dependency.TargetType);
+        }
+
+        [Fact]
+        public void Analyze_ShouldDetectPropertyDependencyFromArray()
+        {
+            var sourceCode = """
+        public class StudentRepository
+        {
+        }
+
+        public class StudentService
+        {
+            public StudentRepository[] Repositories { get; set; }
+        }
+        """;
+
+            var result = analyzer.Analyze(sourceCode);
+
+            var dependency = Assert.Single(
+                result.Dependancies,
+                d => d.DependancyType == "Property");
+
+            Assert.Equal("StudentService", dependency.SourceType);
+            Assert.Equal("StudentRepository", dependency.TargetType);
+        }
+
+        [Fact]
+        public void Analyze_ShouldDetectPropertyDependencyFromGenericType()
+        {
+            var sourceCode = """
+        using System.Collections.Generic;
+
+        public class StudentRepository
+        {
+        }
+
+        public class StudentService
+        {
+            public List<StudentRepository> Repositories { get; set; }
+        }
+        """;
+
+            var result = analyzer.Analyze(sourceCode);
+
+            var dependency = Assert.Single(
+                result.Dependancies,
+                d => d.DependancyType == "Property");
+
+            Assert.Equal("StudentService", dependency.SourceType);
+            Assert.Equal("StudentRepository", dependency.TargetType);
+        }
+
+        [Fact]
+        public void Analyze_ShouldDetectConstructorDependencyFromArray()
+        {
+            var sourceCode = """
+        public class StudentRepository
+        {
+        }
+
+        public class StudentService
+        {
+            public StudentService(StudentRepository[] repositories)
+            {
+            }
+        }
+        """;
+
+            var result = analyzer.Analyze(sourceCode);
+
+            var dependency = Assert.Single(
+                result.Dependancies,
+                d => d.DependancyType == "Constructor");
+
+            Assert.Equal("StudentService", dependency.SourceType);
+            Assert.Equal("StudentRepository", dependency.TargetType);
+        }
+
+        [Fact]
+        public void Analyze_ShouldDetectConstructorDependencyFromGenericType()
+        {
+            var sourceCode = """
+        using System.Collections.Generic;
+
+        public class StudentRepository
+        {
+        }
+
+        public class StudentService
+        {
+            public StudentService(List<StudentRepository> repositories)
+            {
+            }
+        }
+        """;
+
+            var result = analyzer.Analyze(sourceCode);
+
+            var dependency = Assert.Single(
+                result.Dependancies,
+                d => d.DependancyType == "Constructor");
+
+            Assert.Equal("StudentService", dependency.SourceType);
+            Assert.Equal("StudentRepository", dependency.TargetType);
         }
     }
 }

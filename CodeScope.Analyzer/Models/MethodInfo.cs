@@ -12,5 +12,7 @@
             = new List<ParameterInfo>();
         public IEnumerable<AttributeInfo> Attributes { get; set; }
             = new List<AttributeInfo>();
+        public IEnumerable<GenericParameterInfo> GenericParameters { get; set; }
+            = new List<GenericParameterInfo>();
     }
 }
