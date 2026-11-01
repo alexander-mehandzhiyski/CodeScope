@@ -58,8 +58,24 @@ namespace CodeScope.Analyzer.Services
                     .ToList()
                 });
 
+            var interfaceNames = interfaces
+                .Select(i => i.Name)
+                .ToHashSet();
 
-            return new CodeAnalysisResult { Classes = classes, Interfaces = interfaces };
+            var relationships = root.DescendantNodes()
+                .OfType<ClassDeclarationSyntax>()
+                .SelectMany(c => c.BaseList?.Types.Select(baseType => new InheritanceInfo
+                {
+                    SourceType = c.Identifier.Text,
+                    TargetType = baseType.Type.ToString(),
+
+                    RelationshipType = interfaceNames.Contains(baseType.Type.ToString())
+                        ? "Implementation"
+                        : "Inheritance"
+                }) ?? Enumerable.Empty<InheritanceInfo>());
+
+
+            return new CodeAnalysisResult { Classes = classes, Interfaces = interfaces, Relationships = relationships };
         }
 
         private static string GetAccessibility(MethodDeclarationSyntax method)

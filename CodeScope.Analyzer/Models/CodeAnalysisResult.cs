@@ -13,5 +13,8 @@
         public IEnumerable<InterfaceInfo> Interfaces { get; set; } = new List<InterfaceInfo>();
 
         public int TotalInterfaces => Interfaces.Count();
+
+        public IEnumerable<InheritanceInfo> Relationships { get; set; }
+            = new List<InheritanceInfo>();
     }
 }

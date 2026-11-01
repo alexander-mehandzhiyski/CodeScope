@@ -211,5 +211,97 @@ namespace CodeScope.Tests.Analyzer
 
             Assert.Equal(3, result.TotalMethods);
         }
+
+        [Fact]
+        public void Analyze_ShouldDetectClassInheritance()
+        {
+            string sourceCode = """
+        public class Animal
+        {
+        }
+
+        public class Dog : Animal
+        {
+        }
+        """;
+
+            var result = analyzer.Analyze(sourceCode);
+
+            var relationship = Assert.Single(result.Relationships);
+
+            Assert.Equal("Dog", relationship.SourceType);
+            Assert.Equal("Animal", relationship.TargetType);
+            Assert.Equal("Inheritance", relationship.RelationshipType);
+        }
+
+        [Fact]
+        public void Analyze_ShouldDetectInterfaceImplementation()
+        {
+            string sourceCode = """
+        public interface IRepository
+        {
+            void Save();
+        }
+
+        public class StudentRepository : IRepository
+        {
+            public void Save()
+            {
+            }
+        }
+        """;
+
+            var result = analyzer.Analyze(sourceCode);
+
+            var relationship = Assert.Single(result.Relationships);
+
+            Assert.Equal("StudentRepository", relationship.SourceType);
+            Assert.Equal("IRepository", relationship.TargetType);
+            Assert.Equal("Implementation", relationship.RelationshipType);
+        }
+
+        [Fact]
+        public void Analyze_ShouldDetectMultipleRelationships()
+        {
+            string sourceCode = """
+        public interface IRepository
+        {
+        }
+
+        public class BaseRepository
+        {
+        }
+
+        public class StudentRepository : BaseRepository, IRepository
+        {
+        }
+        """;
+
+            var result = analyzer.Analyze(sourceCode);
+
+            Assert.Equal(2, result.Relationships.Count());
+
+            Assert.Contains(result.Relationships, r =>
+                r.TargetType == "BaseRepository" &&
+                r.RelationshipType == "Inheritance");
+
+            Assert.Contains(result.Relationships, r =>
+                r.TargetType == "IRepository" &&
+                r.RelationshipType == "Implementation");
+        }
+
+        [Fact]
+        public void Analyze_ShouldReturnNoRelationships_WhenClassHasNoBaseTypes()
+        {
+            string sourceCode = """
+        public class Student
+        {
+        }
+        """;
+
+            var result = analyzer.Analyze(sourceCode);
+
+            Assert.Empty(result.Relationships);
+        }
     }
 }
