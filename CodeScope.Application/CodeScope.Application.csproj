@@ -7,6 +7,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\CodeScope.Analyzer\CodeScope.Analyzer.csproj" />
     <ProjectReference Include="..\CodeScope.Domain\CodeScope.Domain.csproj" />
   </ItemGroup>
 
