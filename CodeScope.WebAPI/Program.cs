@@ -6,6 +6,7 @@ namespace CodeScope.WebAPI
     using CodeScope.Application.Services;
     using CodeScope.Infrastructure.Persistence;
     using Microsoft.EntityFrameworkCore;
+    using CodeScope.Infrastructure.Repositories;
 
     public class Program
     {
@@ -24,6 +25,7 @@ namespace CodeScope.WebAPI
 
             builder.Services.AddScoped<ICodeAnalyzer, CodeAnalyzer>();
             builder.Services.AddScoped<IAnalysisService, AnalysisService>();
+            builder.Services.AddScoped<ICodeAnalysisRepository, CodeAnalysisRepository>();
 
             builder.Services.AddDbContext<ApplicationDbContext>(options =>
                 options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
