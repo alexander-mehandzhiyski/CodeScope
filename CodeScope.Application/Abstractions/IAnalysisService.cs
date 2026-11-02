@@ -1,5 +1,7 @@
 ﻿using CodeScope.Analyzer.Models;
+using CodeScope.Application.Models.Filters;
 using CodeScope.Domain.Entites;
+using CodeScope.WebAPI.Models.Pagination;
 
 namespace CodeScope.Application.Abstractions
 {
@@ -12,5 +14,7 @@ namespace CodeScope.Application.Abstractions
         Task<CodeAnalysis?> GetByIdAsync(Guid id);
 
         Task<bool> DeleteAsync(Guid id);
+
+        Task<PagedResult<CodeAnalysis>> GetPagesAsync(int page, int pageSize, AnalysisFilter filter);
     }
 }

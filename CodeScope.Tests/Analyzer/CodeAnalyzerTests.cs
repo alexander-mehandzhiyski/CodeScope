@@ -1991,5 +1991,77 @@ namespace CodeScope.Tests.Analyzer
             Assert.Equal("StudentService", dependency.SourceType);
             Assert.Equal("StudentRepository", dependency.TargetType);
         }
+
+        [Fact]
+        public void Analyze_ShouldDetectDelegates()
+        {
+            // Arrange
+            var sourceCode = """
+        public delegate void NotificationHandler(string message);
+        public delegate int Calculate(int x, int y);
+        internal delegate bool Validator(string input);
+        """;
+
+            var analyzer = new CodeAnalyzer();
+
+            // Act
+            var result = analyzer.Analyze(sourceCode);
+
+            // Assert
+            Assert.Equal(3, result.Delegates.Count());
+
+            var notificationHandler = result.Delegates
+                .First(d => d.Name == "NotificationHandler");
+
+            Assert.Equal("void", notificationHandler.ReturnType);
+            Assert.Equal("public", notificationHandler.Accessibility);
+            Assert.Single(notificationHandler.Parameters);
+            Assert.Equal("string", notificationHandler.Parameters.First().Type);
+
+            var calculate = result.Delegates
+                .First(d => d.Name == "Calculate");
+
+            Assert.Equal("int", calculate.ReturnType);
+            Assert.Equal(2, calculate.Parameters.Count());
+
+            var validator = result.Delegates
+                .First(d => d.Name == "Validator");
+
+            Assert.Equal("bool", validator.ReturnType);
+            Assert.Equal("internal", validator.Accessibility);
+        }
+
+        [Fact]
+        public void Analyze_ShouldDetectGenericDelegates()
+        {
+            // Arrange
+            var sourceCode = """
+        public delegate T Transformer<T>(T input);
+        public delegate TResult Converter<T, TResult>(T value);
+        """;
+
+            var analyzer = new CodeAnalyzer();
+
+            // Act
+            var result = analyzer.Analyze(sourceCode);
+
+            // Assert
+            Assert.Equal(2, result.Delegates.Count());
+
+            var transformer = result.Delegates
+                .First(d => d.Name == "Transformer");
+
+            Assert.Equal("T", transformer.ReturnType);
+            Assert.Contains("T", transformer.GenericParameters);
+            Assert.Equal("T", transformer.Parameters.First().Type);
+
+            var converter = result.Delegates
+                .First(d => d.Name == "Converter");
+
+            Assert.Equal("TResult", converter.ReturnType);
+            Assert.Contains("T", converter.GenericParameters);
+            Assert.Contains("TResult", converter.GenericParameters);
+            Assert.Equal("T", converter.Parameters.First().Type);
+        }
     }
 }

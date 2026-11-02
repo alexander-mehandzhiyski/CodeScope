@@ -1,4 +1,5 @@
-﻿using CodeScope.Domain.Entites;
+﻿using CodeScope.Application.Models.Filters;
+using CodeScope.Domain.Entites;
 
 namespace CodeScope.Application.Abstractions
 {
@@ -11,5 +12,7 @@ namespace CodeScope.Application.Abstractions
         Task<CodeAnalysis?> GetByIdAsync(Guid id);
 
         Task<bool> DeleteAsync(Guid id);
+
+        Task<(IEnumerable<CodeAnalysis> Items, int TotalCount)> GetPagesAsync(int page, int pageSize, AnalysisFilter filter);
     }
 }

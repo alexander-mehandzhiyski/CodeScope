@@ -187,6 +187,36 @@ namespace CodeScope.Analyzer.Services
                     };
                 });
 
+            var delegates = root.DescendantNodes()
+                .OfType<DelegateDeclarationSyntax>()
+                .Select(d =>
+                {
+                    var symbol = semanticModel.GetDeclaredSymbol(d);
+                    var invokeMethod = symbol?.DelegateInvokeMethod;
+
+                    return new DelegateInfo
+                    {
+                        Name = d.Identifier.Text,
+                        
+                        ReturnType = invokeMethod?.ReturnType.ToDisplayString() ?? d.ReturnType.ToString(),
+
+                        Accessibility = symbol?.DeclaredAccessibility.ToString().ToLowerInvariant() ?? "notapplicable",
+
+                        Parameters = invokeMethod?.Parameters
+                            .Select(p => new ParameterInfo
+                            {
+                                Name = p.Name,
+                                Type = p.Type.ToDisplayString()
+                            }) 
+                            ?? Enumerable.Empty<ParameterInfo>(),
+                        GenericParameters = d.TypeParameterList?.Parameters
+                            .Select(p => p.Identifier.Text)
+                            .ToList()
+                            ?? new List<string>()
+                    };
+                })
+                .ToList();
+
             var enums = root.DescendantNodes()
                 .OfType<EnumDeclarationSyntax>()
                 .Select(e =>
@@ -490,7 +520,8 @@ namespace CodeScope.Analyzer.Services
                 Enums = enums,
                 Structs = structs,
                 Records = records,
-                Dependancies = dependacies
+                Dependancies = dependacies,
+                Delegates = delegates,
             };
         }
 

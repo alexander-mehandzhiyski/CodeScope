@@ -28,5 +28,8 @@
 
         public IEnumerable<DependancyInfo> Dependancies { get; set; }
             = new List<DependancyInfo>();
+
+        public IEnumerable<DelegateInfo> Delegates { get; set; }
+            = new List<DelegateInfo>();
     }
 }

@@ -1,6 +1,6 @@
 ﻿using System.ComponentModel.DataAnnotations;
 
-namespace CodeScope.WebAPI.Models
+namespace CodeScope.WebAPI.Models.Request
 {
     public class AnalyzeCodeRequest
     {
