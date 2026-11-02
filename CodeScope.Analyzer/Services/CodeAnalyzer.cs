@@ -217,6 +217,78 @@ namespace CodeScope.Analyzer.Services
                 })
                 .ToList();
 
+            var extensionMethods = root.DescendantNodes()
+                .OfType<MethodDeclarationSyntax>()
+                .Where(m =>
+                    m.Modifiers.Any(SyntaxKind.StaticKeyword) &&
+                    m.ParameterList.Parameters.FirstOrDefault()?
+                        .Modifiers.Any(SyntaxKind.ThisKeyword) == true)
+                .Select(m =>
+                {
+                    var symbol = semanticModel.GetDeclaredSymbol(m);
+                    var firstParameter = symbol?.Parameters.FirstOrDefault();
+
+                    return new ExtensionMethodInfo
+                    {
+                        Name = m.Identifier.Text,
+
+                        DeclaringType = symbol?.ContainingType.ToDisplayString()
+                            ?? string.Empty,
+
+                        ExtendedType = firstParameter?.Type.ToDisplayString()
+                            ?? m.ParameterList.Parameters.First().Type?.ToString()
+                            ?? string.Empty,
+
+                        ReturnType = symbol?.ReturnType.ToDisplayString()
+                            ?? m.ReturnType.ToString(),
+
+                        Accessibility = symbol?.DeclaredAccessibility
+                            .ToString()
+                            .ToLowerInvariant() ?? "notapplicable",
+
+                        Parameters = symbol?.Parameters
+                            .Skip(1)
+                            .Select(p => new ParameterInfo
+                            {
+                                Name = p.Name,
+                                Type = p.Type.ToDisplayString()
+                            }) ?? Enumerable.Empty<ParameterInfo>(),
+                    };
+                })
+                .ToList();
+
+            var nestedTypes = root.DescendantNodes()
+                .Where(n => n.Parent is TypeDeclarationSyntax
+                    or EnumDeclarationSyntax)
+                .Where(n => n is TypeDeclarationSyntax
+                    or EnumDeclarationSyntax)
+                .Select(n =>
+                {
+                    var symbol = semanticModel.GetDeclaredSymbol(n);
+                    return new NestedTypeInfo
+                    {
+                        Name = symbol?.Name ?? string.Empty,
+
+                        DeclaringType = symbol?.ContainingType?.ToDisplayString()
+                            ?? string.Empty,
+
+                        TypeKind = n switch
+                        {
+                            RecordDeclarationSyntax => "Record",
+                            ClassDeclarationSyntax => "Class",
+                            StructDeclarationSyntax => "Struct",
+                            InterfaceDeclarationSyntax => "Interface",
+                            EnumDeclarationSyntax => "Enum",
+                            _ => string.Empty
+                        },
+
+                        Accessibility = symbol?.DeclaredAccessibility
+                            .ToString()
+                            .ToLowerInvariant() ?? "notapplicable"
+                    };
+                })
+                .ToList();
+
             var enums = root.DescendantNodes()
                 .OfType<EnumDeclarationSyntax>()
                 .Select(e =>
@@ -522,6 +594,8 @@ namespace CodeScope.Analyzer.Services
                 Records = records,
                 Dependancies = dependacies,
                 Delegates = delegates,
+                ExtensionMethods = extensionMethods,
+                NestedTypes = nestedTypes,
             };
         }
 

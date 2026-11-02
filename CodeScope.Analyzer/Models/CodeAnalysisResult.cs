@@ -31,5 +31,11 @@
 
         public IEnumerable<DelegateInfo> Delegates { get; set; }
             = new List<DelegateInfo>();
+
+        public IEnumerable<ExtensionMethodInfo> ExtensionMethods { get; set; }
+            = new List<ExtensionMethodInfo>();
+
+        public IEnumerable<NestedTypeInfo> NestedTypes { get; set; }
+            = new List<NestedTypeInfo>();
     }
 }

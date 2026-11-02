@@ -2063,5 +2063,109 @@ namespace CodeScope.Tests.Analyzer
             Assert.Contains("TResult", converter.GenericParameters);
             Assert.Equal("T", converter.Parameters.First().Type);
         }
+
+        [Fact]
+        public void Analyze_ShouldDetectExtensionMethods()
+        {
+            // Arrange
+            var sourceCode = """
+        public static class StringExtensions
+        {
+            public static bool IsLong(this string value, int length)
+            {
+                return value.Length > length;
+            }
+        }
+        """;
+
+            var analyzer = new CodeAnalyzer();
+
+            // Act
+            var result = analyzer.Analyze(sourceCode);
+
+            // Assert
+            Assert.Single(result.ExtensionMethods);
+
+            var extensionMethod = result.ExtensionMethods.First();
+
+            Assert.Equal("IsLong", extensionMethod.Name);
+            Assert.Equal("StringExtensions", extensionMethod.DeclaringType);
+            Assert.Equal("string", extensionMethod.ExtendedType);
+            Assert.Equal("bool", extensionMethod.ReturnType);
+            Assert.Equal("public", extensionMethod.Accessibility);
+
+            Assert.Single(extensionMethod.Parameters);
+            Assert.Equal("length", extensionMethod.Parameters.First().Name);
+            Assert.Equal("int", extensionMethod.Parameters.First().Type);
+        }
+
+        [Fact]
+        public void Analyze_ShouldDetectNestedTypes()
+        {
+            // Arrange
+            var sourceCode = """
+        public class University
+        {
+            public class Student
+            {
+            }
+
+            private class Professor
+            {
+            }
+
+            public interface IUniversityService
+            {
+            }
+
+            public struct Address
+            {
+            }
+
+            public enum UniversityType
+            {
+                Public,
+                Private
+            }
+
+            public record UniversityInfo(string Name);
+        }
+        """;
+
+            var analyzer = new CodeAnalyzer();
+
+            // Act
+            var result = analyzer.Analyze(sourceCode);
+
+            // Assert
+            Assert.Equal(6, result.NestedTypes.Count());
+
+            Assert.Contains(result.NestedTypes, n =>
+                n.Name == "Student" &&
+                n.DeclaringType == "University" &&
+                n.TypeKind == "Class" &&
+                n.Accessibility == "public");
+
+            Assert.Contains(result.NestedTypes, n =>
+                n.Name == "Professor" &&
+                n.TypeKind == "Class" &&
+                n.Accessibility == "private");
+
+            Assert.Contains(result.NestedTypes, n =>
+                n.Name == "IUniversityService" &&
+                n.TypeKind == "Interface");
+
+            Assert.Contains(result.NestedTypes, n =>
+                n.Name == "Address" &&
+                n.TypeKind == "Struct");
+
+            Assert.Contains(result.NestedTypes, n =>
+                n.Name == "UniversityType" &&
+                n.TypeKind == "Enum");
+
+            Assert.Contains(result.NestedTypes, n =>
+                n.Name == "UniversityInfo" &&
+                n.TypeKind == "Record");
+        }
     }
 }
