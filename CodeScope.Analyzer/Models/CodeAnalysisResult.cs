@@ -37,5 +37,8 @@
 
         public IEnumerable<NestedTypeInfo> NestedTypes { get; set; }
             = new List<NestedTypeInfo>();
+
+        public IEnumerable<AsyncMethodInfo> AsyncMethods { get; set; }
+            = new List<AsyncMethodInfo>();
     }
 }

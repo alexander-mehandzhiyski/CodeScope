@@ -2167,5 +2167,91 @@ namespace CodeScope.Tests.Analyzer
                 n.Name == "UniversityInfo" &&
                 n.TypeKind == "Record");
         }
+
+        [Fact]
+        public void Analyze_ShouldDetectAsyncMethods()
+        {
+            // Arrange
+            var sourceCode = """
+        using System.Threading.Tasks;
+
+        public class StudentService
+        {
+            public async Task<string> GetStudentAsync()
+            {
+                await Task.Delay(100);
+                var name = await Task.FromResult("Alexander");
+
+                return name;
+            }
+
+            private async Task SaveStudentAsync()
+            {
+                await Task.Delay(100);
+            }
+
+            public string GetName()
+            {
+                return "Student";
+            }
+        }
+        """;
+
+            var analyzer = new CodeAnalyzer();
+
+            // Act
+            var result = analyzer.Analyze(sourceCode);
+
+            // Assert
+            Assert.Equal(2, result.AsyncMethods.Count());
+
+            var getStudent = result.AsyncMethods
+                .First(m => m.Name == "GetStudentAsync");
+
+            Assert.Equal("StudentService", getStudent.DeclaringType);
+            Assert.Equal("System.Threading.Tasks.Task<string>", getStudent.ReturnType);
+            Assert.Equal("public", getStudent.Accessibility);
+            Assert.Equal(2, getStudent.AwaitCount);
+            Assert.Equal(2, getStudent.AwaitedExpressions.Count());
+
+            var saveStudent = result.AsyncMethods
+                .First(m => m.Name == "SaveStudentAsync");
+
+            Assert.Equal("private", saveStudent.Accessibility);
+            Assert.Equal(1, saveStudent.AwaitCount);
+        }
+
+        [Fact]
+        public void Analyze_ShouldDetectAsyncMethodsWithValueTask()
+        {
+            // Arrange
+            var sourceCode = """
+        using System.Threading.Tasks;
+
+        public class DataService
+        {
+            public async ValueTask<int> GetDataAsync()
+            {
+                await Task.Delay(100);
+                return await Task.FromResult(42);
+            }
+        }
+        """;
+
+            var analyzer = new CodeAnalyzer();
+
+            // Act
+            var result = analyzer.Analyze(sourceCode);
+
+            // Assert
+            var method = Assert.Single(result.AsyncMethods);
+
+            Assert.Equal("GetDataAsync", method.Name);
+            Assert.Equal(
+                "System.Threading.Tasks.ValueTask<int>",
+                method.ReturnType);
+            Assert.Equal(2, method.AwaitCount);
+            Assert.Equal(2, method.AwaitedExpressions.Count());
+        }
     }
 }

@@ -289,6 +289,37 @@ namespace CodeScope.Analyzer.Services
                 })
                 .ToList();
 
+            var asyncMethods = root.DescendantNodes()
+                .OfType<MethodDeclarationSyntax>()
+                .Where(m => m.Modifiers.Any(SyntaxKind.AsyncKeyword))
+                .Select(m =>
+                {
+                    var symbol = semanticModel.GetDeclaredSymbol(m);
+
+                    var awaitedExpressions = m.DescendantNodes()
+                        .OfType<AwaitExpressionSyntax>()
+                        .Select(a => a.Expression.ToString())
+                        .ToList();
+
+                    return new AsyncMethodInfo
+                    {
+                        Name = m.Identifier.Text,
+
+                        DeclaringType = symbol?.ContainingType.ToDisplayString() ?? string.Empty,
+
+                        ReturnType = symbol?.ReturnType.ToDisplayString() ?? m.ReturnType.ToString(),
+
+                        Accessibility = symbol?.DeclaredAccessibility
+                            .ToString()
+                            .ToLowerInvariant() ?? "notapplicable",
+
+                        AwaitCount = awaitedExpressions.Count(),
+
+                        AwaitedExpressions = awaitedExpressions
+                    };
+                })
+                .ToList();
+
             var enums = root.DescendantNodes()
                 .OfType<EnumDeclarationSyntax>()
                 .Select(e =>
@@ -596,6 +627,7 @@ namespace CodeScope.Analyzer.Services
                 Delegates = delegates,
                 ExtensionMethods = extensionMethods,
                 NestedTypes = nestedTypes,
+                AsyncMethods = asyncMethods
             };
         }
 
