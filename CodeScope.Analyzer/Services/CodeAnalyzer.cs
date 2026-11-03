@@ -15,6 +15,8 @@ namespace CodeScope.Analyzer.Services
 
             CompilationUnitSyntax root = syntaxTree.GetCompilationUnitRoot();
 
+            var allNodes = root.DescendantNodes();
+
             var trustedAssemblies = (string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!;
 
             var references = trustedAssemblies
@@ -29,7 +31,7 @@ namespace CodeScope.Analyzer.Services
 
             var semanticModel = compilation.GetSemanticModel(syntaxTree);
 
-            var classes = root.DescendantNodes()
+            var classes = allNodes
                 .OfType<ClassDeclarationSyntax>()
                 .Select(c => 
                 {
@@ -127,7 +129,7 @@ namespace CodeScope.Analyzer.Services
                     };
                 });
 
-            var interfaces = root.DescendantNodes()
+            var interfaces = allNodes
                 .OfType<InterfaceDeclarationSyntax>()
                 .Select(i => 
                 {
@@ -187,7 +189,7 @@ namespace CodeScope.Analyzer.Services
                     };
                 });
 
-            var delegates = root.DescendantNodes()
+            var delegates = allNodes
                 .OfType<DelegateDeclarationSyntax>()
                 .Select(d =>
                 {
@@ -217,7 +219,7 @@ namespace CodeScope.Analyzer.Services
                 })
                 .ToList();
 
-            var extensionMethods = root.DescendantNodes()
+            var extensionMethods = allNodes
                 .OfType<MethodDeclarationSyntax>()
                 .Where(m =>
                     m.Modifiers.Any(SyntaxKind.StaticKeyword) &&
@@ -257,7 +259,7 @@ namespace CodeScope.Analyzer.Services
                 })
                 .ToList();
 
-            var nestedTypes = root.DescendantNodes()
+            var nestedTypes = allNodes
                 .Where(n => n.Parent is TypeDeclarationSyntax
                     or EnumDeclarationSyntax)
                 .Where(n => n is TypeDeclarationSyntax
@@ -289,7 +291,7 @@ namespace CodeScope.Analyzer.Services
                 })
                 .ToList();
 
-            var asyncMethods = root.DescendantNodes()
+            var asyncMethods = allNodes
                 .OfType<MethodDeclarationSyntax>()
                 .Where(m => m.Modifiers.Any(SyntaxKind.AsyncKeyword))
                 .Select(m =>
@@ -325,7 +327,7 @@ namespace CodeScope.Analyzer.Services
                 })
                 .ToList();
 
-            var enums = root.DescendantNodes()
+            var enums = allNodes
                 .OfType<EnumDeclarationSyntax>()
                 .Select(e =>
                 {
@@ -363,7 +365,7 @@ namespace CodeScope.Analyzer.Services
                     };
                 });
 
-            var structs = root.DescendantNodes()
+            var structs = allNodes
                 .OfType<StructDeclarationSyntax>()
                 .Select(s =>
                 {
@@ -467,7 +469,7 @@ namespace CodeScope.Analyzer.Services
                 })
                 .ToList();
 
-            var records = root.DescendantNodes()
+            var records = allNodes
                 .OfType<RecordDeclarationSyntax>()
                 .Select(r =>
                 {
@@ -596,7 +598,7 @@ namespace CodeScope.Analyzer.Services
                 .Select(i => i.Name)
                 .ToHashSet();
 
-            var relationships = root.DescendantNodes()
+            var relationships = allNodes
                 .OfType<ClassDeclarationSyntax>()
                 .SelectMany(c => c.BaseList?.Types.Select(baseType =>
                 {

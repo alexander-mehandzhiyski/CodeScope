@@ -1,6 +1,7 @@
 <Solution>
   <Project Path="CodeScope.Analyzer/CodeScope.Analyzer.csproj" />
   <Project Path="CodeScope.Application/CodeScope.Application.csproj" />
+  <Project Path="CodeScope.Blazor/CodeScope.Blazor.csproj" Id="9203618d-a06d-4064-a8d3-68dcc44689f0" />
   <Project Path="CodeScope.Domain/CodeScope.Domain.csproj" />
   <Project Path="CodeScope.Infrastructure/CodeScope.Infrastructure.csproj" />
   <Project Path="CodeScope.Tests/CodeScope.Tests.csproj" />
