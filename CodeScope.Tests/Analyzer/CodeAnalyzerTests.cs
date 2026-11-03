@@ -2253,5 +2253,539 @@ namespace CodeScope.Tests.Analyzer
             Assert.Equal(2, method.AwaitCount);
             Assert.Equal(2, method.AwaitedExpressions.Count());
         }
+
+        [Fact]
+        public void Analyze_ShouldNotCountAwaitExpressionsFromNestedFunctions()
+        {
+            // Arrange
+            var sourceCode = """
+        using System;
+        using System.Threading.Tasks;
+
+        public class DataService
+        {
+            public async Task ProcessAsync()
+            {
+                await Task.Delay(1);
+
+                Func<Task> operation = async () =>
+                {
+                    await Task.Delay(2);
+                };
+
+                async Task InnerAsync()
+                {
+                    await Task.Delay(3);
+                }
+            }
+        }
+        """;
+
+            var analyzer = new CodeAnalyzer();
+
+            // Act
+            var result = analyzer.Analyze(sourceCode);
+
+            // Assert
+            var method = Assert.Single(result.AsyncMethods);
+
+            Assert.Equal("ProcessAsync", method.Name);
+            Assert.Equal(1, method.AwaitCount);
+            Assert.Single(method.AwaitedExpressions);
+            Assert.Equal("Task.Delay(1)", method.AwaitedExpressions.First());
+        }
+
+        [Fact]
+        public void Analyze_ShouldDetectAsyncLambdaExpressions()
+        {
+            // Arrange
+            var sourceCode = """
+        using System;
+        using System.Threading.Tasks;
+
+        public class DataService
+        {
+            public void Process()
+            {
+                Func<Task> operation = async () =>
+                {
+                    await Task.Delay(100);
+                };
+            }
+        }
+        """;
+
+            var analyzer = new CodeAnalyzer();
+
+            // Act
+            var result = analyzer.Analyze(sourceCode);
+
+            // Assert
+            Assert.Empty(result.AsyncMethods);
+        }
+
+        [Fact]
+        public void Analyze_ShouldDetectAsyncMethodsWithoutAwait()
+        {
+            // Arrange
+            var sourceCode = """
+        using System.Threading.Tasks;
+
+        public class DataService
+        {
+            public async Task<int> GetValueAsync()
+            {
+                return 42;
+            }
+        }
+        """;
+
+            var analyzer = new CodeAnalyzer();
+
+            // Act
+            var result = analyzer.Analyze(sourceCode);
+
+            // Assert
+            var method = Assert.Single(result.AsyncMethods);
+
+            Assert.Equal("GetValueAsync", method.Name);
+            Assert.Equal(0, method.AwaitCount);
+            Assert.Empty(method.AwaitedExpressions);
+        }
+
+        [Fact]
+        public void Analyze_ShouldDetectGenericAsyncMethods()
+        {
+            // Arrange
+            var sourceCode = """
+        using System.Threading.Tasks;
+
+        public class DataService
+        {
+            public async Task<T> GetDataAsync<T>(T value)
+            {
+                await Task.Delay(100);
+                return value;
+            }
+        }
+        """;
+
+            var analyzer = new CodeAnalyzer();
+
+            // Act
+            var result = analyzer.Analyze(sourceCode);
+
+            // Assert
+            var method = Assert.Single(result.AsyncMethods);
+
+            Assert.Equal("GetDataAsync", method.Name);
+            Assert.Equal("System.Threading.Tasks.Task<T>", method.ReturnType);
+            Assert.Equal(1, method.AwaitCount);
+        }
+
+        [Fact]
+        public void Analyze_ShouldDetectAwaitExpressionsInsideControlFlow()
+        {
+            // Arrange
+            var sourceCode = """
+        using System.Collections.Generic;
+        using System.Threading.Tasks;
+
+        public class DataService
+        {
+            public async Task ProcessAsync(IEnumerable<int> values)
+            {
+                if (values != null)
+                {
+                    await Task.Delay(1);
+                }
+                else
+                {
+                    await Task.Delay(2);
+                }
+
+                foreach (var value in values)
+                {
+                    await Task.Delay(value);
+                }
+            }
+        }
+        """;
+
+            var analyzer = new CodeAnalyzer();
+
+            // Act
+            var result = analyzer.Analyze(sourceCode);
+
+            // Assert
+            var method = Assert.Single(result.AsyncMethods);
+
+            Assert.Equal(3, method.AwaitCount);
+            Assert.Equal(3, method.AwaitedExpressions.Count());
+        }
+
+        [Fact]
+        public void Analyze_ShouldDetectAsyncMethodsInNestedTypes()
+        {
+            // Arrange
+            var sourceCode = """
+        using System.Threading.Tasks;
+
+        public class OuterService
+        {
+            public class InnerService
+            {
+                public async Task LoadAsync()
+                {
+                    await Task.Delay(100);
+                }
+            }
+        }
+        """;
+
+            var analyzer = new CodeAnalyzer();
+
+            // Act
+            var result = analyzer.Analyze(sourceCode);
+
+            // Assert
+            var method = Assert.Single(result.AsyncMethods);
+
+            Assert.Equal("LoadAsync", method.Name);
+            Assert.Equal("OuterService.InnerService", method.DeclaringType);
+            Assert.Equal(1, method.AwaitCount);
+        }
+
+        [Fact]
+        public void Analyze_ShouldDetectMultipleAsyncMethods()
+        {
+            // Arrange
+            var sourceCode = """
+        using System.Threading.Tasks;
+
+        public class DataService
+        {
+            public async Task LoadAsync()
+            {
+                await Task.Delay(1);
+            }
+
+            private async Task SaveAsync()
+            {
+                await Task.Delay(2);
+                await Task.Delay(3);
+            }
+
+            public async Task DeleteAsync()
+            {
+                await Task.Delay(4);
+            }
+        }
+        """;
+
+            var analyzer = new CodeAnalyzer();
+
+            // Act
+            var result = analyzer.Analyze(sourceCode);
+
+            // Assert
+            Assert.Equal(3, result.AsyncMethods.Count());
+
+            Assert.Equal(1, result.AsyncMethods
+                .First(m => m.Name == "LoadAsync").AwaitCount);
+
+            Assert.Equal(2, result.AsyncMethods
+                .First(m => m.Name == "SaveAsync").AwaitCount);
+
+            Assert.Equal(1, result.AsyncMethods
+                .First(m => m.Name == "DeleteAsync").AwaitCount);
+        }
+
+        [Fact]
+        public void Analyze_ShouldCalculateTotalMethodsCorrectly()
+        {
+            // Arrange
+            var sourceCode = """
+        public class Student
+        {
+            public void Study() { }
+            public void Sleep() { }
+        }
+
+        public interface IStudent
+        {
+            void Learn();
+        }
+
+        public struct Address
+        {
+            public void Validate() { }
+        }
+
+        public record Course(string Name)
+        {
+            public void Start() { }
+        }
+        """;
+
+            var analyzer = new CodeAnalyzer();
+
+            // Act
+            var result = analyzer.Analyze(sourceCode);
+
+            // Assert
+            Assert.Equal(5, result.TotalMethods);
+        }
+
+        [Fact]
+        public void Analyze_ShouldCalculateTotalCountsCorrectly()
+        {
+            // Arrange
+            var sourceCode = """
+        public class Student { }
+
+        public interface IStudent { }
+
+        public struct Address { }
+
+        public record Course(string Name);
+
+        public enum Status { Active, Inactive }
+
+        public delegate void NotificationHandler(string message);
+        """;
+
+            var analyzer = new CodeAnalyzer();
+
+            // Act
+            var result = analyzer.Analyze(sourceCode);
+
+            // Assert
+            Assert.Equal(1, result.TotalClasses);
+            Assert.Equal(1, result.TotalInterfaces);
+            Assert.Equal(1, result.TotalStructs);
+            Assert.Equal(1, result.TotalRecords);
+            Assert.Equal(1, result.TotalEnums);
+            Assert.Equal(1, result.TotalDelegates);
+        }
+
+        [Fact]
+        public void Analyze_ShouldIncludeNestedClassesInBothCollections()
+        {
+            // Arrange
+            var sourceCode = """
+        public class University
+        {
+            public class Student
+            {
+            }
+        }
+        """;
+
+            var analyzer = new CodeAnalyzer();
+
+            // Act
+            var result = analyzer.Analyze(sourceCode);
+
+            // Assert
+            Assert.Equal(2, result.Classes.Count());
+            Assert.Single(result.NestedTypes);
+
+            Assert.Contains(result.Classes, c => c.Name == "Student");
+            Assert.Contains(result.NestedTypes, n => n.Name == "Student");
+        }
+
+        [Fact]
+        public void Analyze_ShouldIncludeExtensionMethodsInBothCollections()
+        {
+            // Arrange
+            var sourceCode = """
+        public static class StringExtensions
+        {
+            public static bool IsLong(this string value)
+            {
+                return value.Length > 10;
+            }
+        }
+        """;
+
+            var analyzer = new CodeAnalyzer();
+
+            // Act
+            var result = analyzer.Analyze(sourceCode);
+
+            // Assert
+            Assert.Single(result.ExtensionMethods);
+
+            var extensionClass = result.Classes
+                .First(c => c.Name == "StringExtensions");
+
+            Assert.Contains(extensionClass.Methods, m => m.Name == "IsLong");
+        }
+
+        [Fact]
+        public void Analyze_ShouldIncludeAsyncMethodsInBothCollections()
+        {
+            // Arrange
+            var sourceCode = """
+        using System.Threading.Tasks;
+
+        public class DataService
+        {
+            public async Task LoadAsync()
+            {
+                await Task.Delay(100);
+            }
+        }
+        """;
+
+            var analyzer = new CodeAnalyzer();
+
+            // Act
+            var result = analyzer.Analyze(sourceCode);
+
+            // Assert
+            Assert.Single(result.AsyncMethods);
+
+            var service = result.Classes
+                .First(c => c.Name == "DataService");
+
+            Assert.Contains(service.Methods, m => m.Name == "LoadAsync");
+        }
+
+        [Fact]
+        public void Analyze_ShouldDetectDelegatesWithoutAddingThemToClasses()
+        {
+            // Arrange
+            var sourceCode = """
+        public delegate void NotificationHandler(string message);
+
+        public class NotificationService
+        {
+            public void Notify() { }
+        }
+        """;
+
+            var analyzer = new CodeAnalyzer();
+
+            // Act
+            var result = analyzer.Analyze(sourceCode);
+
+            // Assert
+            Assert.Single(result.Delegates);
+            Assert.Single(result.Classes);
+
+            Assert.Equal("NotificationHandler", result.Delegates.First().Name);
+            Assert.Equal("NotificationService", result.Classes.First().Name);
+        }
+
+        [Fact]
+        public void Analyze_ShouldHandleMultipleIndependentAnalyses()
+        {
+            // Arrange
+            var analyzer = new CodeAnalyzer();
+
+            var firstSource = """
+        public class Student
+        {
+            public void Study() { }
+        }
+        """;
+
+            var secondSource = """
+        public class Teacher
+        {
+            public void Teach() { }
+        }
+
+        public delegate void NotificationHandler();
+        """;
+
+            // Act
+            var firstResult = analyzer.Analyze(firstSource);
+            var secondResult = analyzer.Analyze(secondSource);
+
+            // Assert
+            Assert.Single(firstResult.Classes);
+            Assert.Equal("Student", firstResult.Classes.First().Name);
+            Assert.Empty(firstResult.Delegates);
+
+            Assert.Single(secondResult.Classes);
+            Assert.Equal("Teacher", secondResult.Classes.First().Name);
+            Assert.Single(secondResult.Delegates);
+
+            Assert.Empty(secondResult.ExtensionMethods);
+            Assert.Empty(secondResult.AsyncMethods);
+        }
+
+        [Fact]
+        public void Analyze_ShouldDetectAllSupportedCodeElements()
+        {
+            // Arrange
+            var sourceCode = """
+        using System;
+        using System.Threading.Tasks;
+
+        public interface IRepository
+        {
+            void Save();
+        }
+
+        public class StudentService
+        {
+            private IRepository repository;
+
+            public async Task SaveAsync()
+            {
+                await Task.Delay(1);
+            }
+
+            public class Student
+            {
+                public void Study() { }
+            }
+        }
+
+        public struct Address
+        {
+            public void Validate() { }
+        }
+
+        public record Course(string Name);
+
+        public enum Status
+        {
+            Active,
+            Inactive
+        }
+
+        public delegate void NotificationHandler(string message);
+
+        public static class StringExtensions
+        {
+            public static bool IsLong(this string value)
+            {
+                return value.Length > 10;
+            }
+        }
+        """;
+
+            var analyzer = new CodeAnalyzer();
+
+            // Act
+            var result = analyzer.Analyze(sourceCode);
+
+            // Assert
+            Assert.NotEmpty(result.Classes);
+            Assert.NotEmpty(result.Interfaces);
+            Assert.NotEmpty(result.Structs);
+            Assert.NotEmpty(result.Records);
+            Assert.NotEmpty(result.Enums);
+            Assert.NotEmpty(result.Delegates);
+            Assert.NotEmpty(result.ExtensionMethods);
+            Assert.NotEmpty(result.NestedTypes);
+            Assert.NotEmpty(result.AsyncMethods);
+            Assert.NotEmpty(result.Dependancies);
+        }
     }
 }

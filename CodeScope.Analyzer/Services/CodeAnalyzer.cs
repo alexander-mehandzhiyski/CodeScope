@@ -298,6 +298,11 @@ namespace CodeScope.Analyzer.Services
 
                     var awaitedExpressions = m.DescendantNodes()
                         .OfType<AwaitExpressionSyntax>()
+                        .Where(a => !a.Ancestors()
+                            .TakeWhile(n => n != m)
+                            .Any(n => n is LambdaExpressionSyntax
+                                or AnonymousMethodExpressionSyntax
+                                or LocalFunctionStatementSyntax))
                         .Select(a => a.Expression.ToString())
                         .ToList();
 

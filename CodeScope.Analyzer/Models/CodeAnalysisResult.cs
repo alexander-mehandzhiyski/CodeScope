@@ -8,7 +8,26 @@
         public int TotalClasses => Classes.Count();
 
         public int TotalMethods =>
-            Classes.Sum(c => c.Methods.Count()) + Interfaces.Sum(i=>i.Methods.Count());
+            Classes.Sum(c => c.Methods.Count()) +
+            Interfaces.Sum(i => i.Methods.Count()) +
+            Structs.Sum(s => s.Methods.Count()) +
+            Records.Sum(r => r.Methods.Count());
+
+        public int TotalStructs => Structs.Count();
+
+        public int TotalRecords => Records.Count();
+
+        public int TotalEnums => Enums.Count();
+
+        public int TotalDependencies => Dependancies.Count();
+
+        public int TotalDelegates => Delegates.Count();
+
+        public int TotalExtensionMethods => ExtensionMethods.Count();
+
+        public int TotalNestedTypes => NestedTypes.Count();
+
+        public int TotalAsyncMethods => AsyncMethods.Count();
 
         public IEnumerable<InterfaceInfo> Interfaces { get; set; } = new List<InterfaceInfo>();
 
