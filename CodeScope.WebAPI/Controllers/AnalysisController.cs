@@ -45,7 +45,7 @@ namespace CodeScope.WebAPI.Controllers
             return Ok(result);
         }
 
-        [HttpGet("{id}:guid")]
+        [HttpGet("{id:guid}")]
         public async Task<ActionResult<CodeAnalysis>> GetById(Guid id)
         {
             var analysis = await analysisService.GetByIdAsync(id);

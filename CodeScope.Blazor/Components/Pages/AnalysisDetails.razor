@@ -1,0 +1,53 @@
+﻿@page "/analyses/{Id:guid}"
+@using System.Text.Json
+@inject CodeScope.Blazor.Services.AnalysisApiService AnalysisApiService
+
+<PageTitle>Analysis Details</PageTitle>
+
+<h3 class="mb-4">Analysis Details</h3>
+
+@if (analysis == null)
+{
+    <p>Loading analysis...</p>
+}
+else
+{
+    <div class="card shadow-sm">
+        <div class="card-header">
+            Analysis Information
+        </div>
+
+        <div class="card-body">
+            <p>
+                <strong>ID:</strong> @analysis.Value.GetProperty("id").GetString()
+            </p>
+
+            <p>
+                <strong>Created At:</strong>
+                @analysis.Value.GetProperty("createdAt").GetDateTime()
+            </p>
+
+            <h5 class="mt-4">Source Code</h5>
+
+            <pre class="bg-light p-3 rounded">@analysis.Value.GetProperty("sourceCode").GetString()</pre>
+
+            <h5 class="mt-4">Analysis Result</h5>
+
+            <pre class="bg-light p-3 rounded">@JsonSerializer.Serialize(
+                analysis.Value.GetProperty("jsonResult"),
+                new JsonSerializerOptions { WriteIndented = true })</pre>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter]
+    public Guid Id { get; set; }
+
+    private JsonElement? analysis;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        analysis = await AnalysisApiService.GetAnalysisByIdAsync(Id);
+    }
+}

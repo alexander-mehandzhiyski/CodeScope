@@ -1,4 +1,5 @@
 using CodeScope.Blazor.Components;
+using CodeScope.Blazor.Services;
 
 namespace CodeScope.Blazor
 {
@@ -8,13 +9,16 @@ namespace CodeScope.Blazor
         {
             var builder = WebApplication.CreateBuilder(args);
 
-            builder.Services.AddHttpClient("CodeScope.WebAPI", client =>
+            builder.Services.AddHttpClient("CodeScopeAPI", client =>
             {
                 client.BaseAddress = new Uri("https://localhost:7064/");
             });
 
+            builder.Services.AddScoped<AnalysisApiService>();
+
             // Add services to the container.
-            builder.Services.AddRazorComponents()
+            builder.Services
+                .AddRazorComponents()
                 .AddInteractiveServerComponents();
 
             var app = builder.Build();

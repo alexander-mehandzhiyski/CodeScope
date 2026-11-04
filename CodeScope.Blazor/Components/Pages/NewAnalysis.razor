@@ -1,0 +1,74 @@
+﻿@page "/analyze"
+@using System.Text.Json
+@inject CodeScope.Blazor.Services.AnalysisApiService AnalysisApiService
+
+<h3>New Code Analysis</h3>
+
+<div class="mb-3">
+    <label for="sourceCode" class="form-label">C# Source Code</label>
+
+    <textarea id="sourceCode"
+              class="form-control"
+              rows="15"
+              @bind="sourceCode"
+              placeholder="Paste your C# code here...">
+    </textarea>
+</div>
+
+<button class="btn btn-primary"
+        @onclick="AnalyzeCodeAsync"
+        disabled="@(string.IsNullOrWhiteSpace(sourceCode) || isLoading)">
+    @(isLoading ? "Analyzing..." : "Analyze Code")
+</button>
+
+@if (!string.IsNullOrEmpty(errorMessage))
+{
+    <div class="alert alert-danger mt-3">
+        @errorMessage
+    </div>
+}
+
+@if (analysisResult.HasValue)
+{
+    <div class="mt-4">
+        <h4>Analysis Result</h4>
+
+        <pre class="bg-light p-3 rounded">
+            @JsonSerializer.Serialize(
+                analysisResult.Value,
+                new JsonSerializerOptions { WriteIndented = true })
+        </pre>
+    </div>
+}
+
+@code {
+    private string sourceCode = string.Empty;
+    private JsonElement? analysisResult;
+    private string? errorMessage;
+    private bool isLoading;
+
+    private async Task AnalyzeCodeAsync()
+    {
+        try
+        {
+            isLoading = true;
+            errorMessage = null;
+            analysisResult = null;
+
+            analysisResult =
+                await AnalysisApiService.AnalyzeCodeAsync(sourceCode);
+        }
+        catch (HttpRequestException ex)
+        {
+            errorMessage = $"API request failed: {ex.Message}";
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"An unexpected error occurred: {ex.Message}";
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+}
