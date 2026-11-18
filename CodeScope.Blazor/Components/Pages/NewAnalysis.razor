@@ -1,51 +1,349 @@
 ﻿@page "/analyze"
+
 @using System.Text.Json
+
 @inject CodeScope.Blazor.Services.AnalysisApiService AnalysisApiService
 
-<h3>New Code Analysis</h3>
+<PageTitle>Code Analysis | CodeScope</PageTitle>
 
-<div class="mb-3">
-    <label for="sourceCode" class="form-label">C# Source Code</label>
+<div class="analysis-page">
+    <div class="page-header">
+        <div>
+            <span class="eyebrow">ROSLYN ANALYZER</span>
+            <h1>Code Analysis</h1>
+            <p>Analyze your C# source code and explore its structure.</p>
+        </div>
+    </div>
 
-    <textarea id="sourceCode"
-              class="form-control"
-              rows="15"
-              @bind="sourceCode"
-              placeholder="Paste your C# code here...">
-    </textarea>
+    <section class="editor-card">
+        <div class="section-heading">
+            <div>
+                <h2>Source Code</h2>
+                <p>Paste your C# code below to start an analysis.</p>
+            </div>
+            <span class="language-badge">C#</span>
+        </div>
+
+        <textarea class="code-editor"
+                  @bind="sourceCode"
+                  @bind:event="oninput"
+                  placeholder="// Paste your C# code here..."></textarea>
+
+        <div class="editor-actions">
+            <button class="analyze-button"
+                    @onclick="AnalyzeCodeAsync"
+                    disabled="@(string.IsNullOrWhiteSpace(sourceCode) || isLoading)">
+                @if (isLoading)
+                {
+                    <span class="spinner"></span>
+                    <span>Analyzing...</span>
+                }
+                else
+                {
+                    <span>Analyze Code</span>
+                }
+            </button>
+
+            <button class="clear-button"
+                    @onclick="ClearEditor"
+                    disabled="@(isLoading || string.IsNullOrWhiteSpace(sourceCode))">
+                Clear
+            </button>
+        </div>
+    </section>
+
+    @if (!string.IsNullOrWhiteSpace(errorMessage))
+    {
+        <div class="error-panel">
+            <strong>Analysis failed</strong>
+            <p>@errorMessage</p>
+        </div>
+    }
+
+    @if (analysisResult.HasValue)
+    {
+        var result = analysisResult.Value;
+
+        <section class="results-section">
+            <div class="results-heading">
+                <div>
+                    <span class="eyebrow">ANALYSIS REPORT</span>
+                    <h2>Analysis Overview</h2>
+                    <p>Summary of the structures detected in your code.</p>
+                </div>
+
+                <button class="json-button" @onclick="ToggleJson">
+                    @(showJson ? "Hide JSON" : "View JSON")
+                </button>
+            </div>
+
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <span class="stat-label">Classes</span>
+                    <strong>@GetCount(result, "totalClasses")</strong>
+                    <span class="stat-icon blue">C</span>
+                </div>
+
+                <div class="stat-card">
+                    <span class="stat-label">Interfaces</span>
+                    <strong>@GetCount(result, "totalInterfaces")</strong>
+                    <span class="stat-icon purple">I</span>
+                </div>
+
+                <div class="stat-card">
+                    <span class="stat-label">Methods</span>
+                    <strong>@GetCount(result, "totalMethods")</strong>
+                    <span class="stat-icon cyan">M</span>
+                </div>
+
+                <div class="stat-card">
+                    <span class="stat-label">Dependencies</span>
+                    <strong>@GetCount(result, "totalDependencies")</strong>
+                    <span class="stat-icon orange">D</span>
+                </div>
+
+                <div class="stat-card">
+                    <span class="stat-label">Relationships</span>
+                    <strong>@GetArrayCount(result, "relationships")</strong>
+                    <span class="stat-icon green">R</span>
+                </div>
+
+                <div class="stat-card">
+                    <span class="stat-label">Async Methods</span>
+                    <strong>@GetCount(result, "totalAsyncMethods")</strong>
+                    <span class="stat-icon pink">A</span>
+                </div>
+            </div>
+
+            <section class="result-card">
+                <div class="result-card-heading">
+                    <div>
+                        <h3>Classes</h3>
+                        <p>Classes detected in the source code.</p>
+                    </div>
+                    <span class="count-badge">@GetCount(result, "totalClasses")</span>
+                </div>
+
+                @if (HasItems(result, "classes"))
+                {
+                    @foreach (var item in result.GetProperty("classes").EnumerateArray())
+                    {
+                        <div class="type-item">
+                            <div class="type-heading">
+                                <div>
+                                    <span class="type-kind">CLASS</span>
+                                    <h4>@GetString(item, "name")</h4>
+                                    <p class="full-name">@GetString(item, "fullName")</p>
+                                </div>
+                            </div>
+
+                            <div class="member-grid">
+                                <div class="member-group">
+                                    <h5>Methods (@GetArrayCount(item, "methods"))</h5>
+                                    @if (HasItems(item, "methods"))
+                                    {
+                                        @foreach (var method in item.GetProperty("methods").EnumerateArray())
+                                        {
+                                            <div class="member-item">
+                                                <strong>@GetString(method, "name")</strong>
+                                                <span>@GetString(method, "returnType")</span>
+                                            </div>
+                                        }
+                                    }
+                                    else
+                                    {
+                                        <p class="empty-message">No methods found.</p>
+                                    }
+                                </div>
+
+                                <div class="member-group">
+                                    <h5>Fields (@GetArrayCount(item, "fields"))</h5>
+                                    @if (HasItems(item, "fields"))
+                                    {
+                                        @foreach (var field in item.GetProperty("fields").EnumerateArray())
+                                        {
+                                            <div class="member-item">
+                                                <strong>@GetString(field, "name")</strong>
+                                                <span>@GetString(field, "type")</span>
+                                            </div>
+                                        }
+                                    }
+                                    else
+                                    {
+                                        <p class="empty-message">No fields found.</p>
+                                    }
+                                </div>
+
+                                <div class="member-group">
+                                    <h5>Constructors (@GetArrayCount(item, "constructors"))</h5>
+                                    @if (HasItems(item, "constructors"))
+                                    {
+                                        @foreach (var constructor in item.GetProperty("constructors").EnumerateArray())
+                                        {
+                                            <div class="member-item">
+                                                <strong>@GetString(constructor, "name")</strong>
+                                                <span>@GetArrayCount(constructor, "parameters") parameters</span>
+                                            </div>
+                                        }
+                                    }
+                                    else
+                                    {
+                                        <p class="empty-message">No constructors found.</p>
+                                    }
+                                </div>
+                            </div>
+                        </div>
+                    }
+                }
+                else
+                {
+                    <p class="empty-message">No classes detected.</p>
+                }
+            </section>
+
+            <section class="result-card">
+                <div class="result-card-heading">
+                    <div>
+                        <h3>Interfaces</h3>
+                        <p>Interfaces detected in the source code.</p>
+                    </div>
+                    <span class="count-badge">@GetCount(result, "totalInterfaces")</span>
+                </div>
+
+                @if (HasItems(result, "interfaces"))
+                {
+                    @foreach (var item in result.GetProperty("interfaces").EnumerateArray())
+                    {
+                        <div class="type-item">
+                            <span class="type-kind interface-kind">INTERFACE</span>
+                            <h4>@GetString(item, "name")</h4>
+                            <p class="full-name">@GetString(item, "fullName")</p>
+
+                            <div class="member-group">
+                                <h5>Methods (@GetArrayCount(item, "methods"))</h5>
+                                @if (HasItems(item, "methods"))
+                                {
+                                    @foreach (var method in item.GetProperty("methods").EnumerateArray())
+                                    {
+                                        <div class="member-item">
+                                            <strong>@GetString(method, "name")</strong>
+                                            <span>@GetString(method, "returnType")</span>
+                                        </div>
+                                    }
+                                }
+                                else
+                                {
+                                    <p class="empty-message">No methods found.</p>
+                                }
+                            </div>
+                        </div>
+                    }
+                }
+                else
+                {
+                    <p class="empty-message">No interfaces detected.</p>
+                }
+            </section>
+
+            
+            <section class="result-card">
+                <div class="result-card-heading">
+                    <div>
+                        <h3>Dependencies</h3>
+                        <p>Dependencies detected between classes and other types.</p>
+                    </div>
+                    <span class="count-badge">
+                        @GetCount(result, "totalDependencies")
+                    </span>
+                </div>
+
+                @if (HasItems(result, "dependancies"))
+                {
+                    <div class="dependency-list">
+                        @foreach (var dependency in result.GetProperty("dependancies").EnumerateArray())
+                        {
+                            <div class="dependency-item">
+                                <div class="dependency-info">
+                                    <strong>@GetString(dependency, "sourceType")</strong>
+                                    <span class="dependency-arrow">↓</span>
+                                    <strong>@GetString(dependency, "targetType")</strong>
+                                </div>
+
+                                <span class="dependency-badge">
+                                    @GetString(dependency, "dependancyType")
+                                </span>
+                            </div>
+                        }
+                    </div>
+                }
+                else
+                {
+                    <p class="empty-message">No dependencies detected.</p>
+                }
+            </section>
+
+            <section class="result-card">
+                <div class="result-card-heading">
+                    <div>
+                        <h3>Relationships</h3>
+                        <p>Inheritance and interface implementation relationships.</p>
+                    </div>
+                    <span class="count-badge">
+                        @GetArrayCount(result, "relationships")
+                    </span>
+                </div>
+
+                @if (HasItems(result, "relationships"))
+                {
+                    <div class="relationship-list">
+                        @foreach (var relationship in result.GetProperty("relationships").EnumerateArray())
+                        {
+                            <div class="relationship-item">
+                                <div class="relationship-type">
+                                    @GetString(relationship, "relationshipType")
+                                </div>
+
+                                <div class="relationship-flow">
+                                    <strong>@GetString(relationship, "sourceType")</strong>
+                                    <span>→</span>
+                                    <strong>@GetString(relationship, "targetType")</strong>
+                                </div>
+                            </div>
+                        }
+                    </div>
+                }
+                else
+                {
+                    <p class="empty-message">No relationships detected.</p>
+                }
+            </section>
+
+
+            @if (showJson)
+            {
+                <section class="result-card json-card">
+                    <div class="result-card-heading">
+                        <div>
+                            <h3>Raw JSON Result</h3>
+                            <p>Original response returned by the API.</p>
+                        </div>
+                    </div>
+
+                    <pre>@JsonSerializer.Serialize(
+                        result,
+                        new JsonSerializerOptions { WriteIndented = true })</pre>
+                </section>
+            }
+        </section>
+    }
 </div>
-
-<button class="btn btn-primary"
-        @onclick="AnalyzeCodeAsync"
-        disabled="@(string.IsNullOrWhiteSpace(sourceCode) || isLoading)">
-    @(isLoading ? "Analyzing..." : "Analyze Code")
-</button>
-
-@if (!string.IsNullOrEmpty(errorMessage))
-{
-    <div class="alert alert-danger mt-3">
-        @errorMessage
-    </div>
-}
-
-@if (analysisResult.HasValue)
-{
-    <div class="mt-4">
-        <h4>Analysis Result</h4>
-
-        <pre class="bg-light p-3 rounded">
-            @JsonSerializer.Serialize(
-                analysisResult.Value,
-                new JsonSerializerOptions { WriteIndented = true })
-        </pre>
-    </div>
-}
 
 @code {
     private string sourceCode = string.Empty;
     private JsonElement? analysisResult;
     private string? errorMessage;
     private bool isLoading;
+    private bool showJson;
 
     private async Task AnalyzeCodeAsync()
     {
@@ -54,6 +352,7 @@
             isLoading = true;
             errorMessage = null;
             analysisResult = null;
+            showJson = false;
 
             analysisResult =
                 await AnalysisApiService.AnalyzeCodeAsync(sourceCode);
@@ -70,5 +369,46 @@
         {
             isLoading = false;
         }
+    }
+
+    private void ClearEditor()
+    {
+        sourceCode = string.Empty;
+        analysisResult = null;
+        errorMessage = null;
+        showJson = false;
+    }
+
+    private void ToggleJson()
+    {
+        showJson = !showJson;
+    }
+
+    private static int GetCount(JsonElement element, string property)
+    {
+        return element.TryGetProperty(property, out var value)
+            && value.ValueKind == JsonValueKind.Number
+                ? value.GetInt32()
+                : 0;
+    }
+
+    private static int GetArrayCount(JsonElement element, string property)
+    {
+        return element.TryGetProperty(property, out var value)
+            && value.ValueKind == JsonValueKind.Array
+                ? value.GetArrayLength()
+                : 0;
+    }
+
+    private static bool HasItems(JsonElement element, string property)
+    {
+        return GetArrayCount(element, property) > 0;
+    }
+
+    private static string GetString(JsonElement element, string property)
+    {
+        return element.TryGetProperty(property, out var value)
+            ? value.ToString()
+            : string.Empty;
     }
 }

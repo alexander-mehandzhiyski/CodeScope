@@ -1,7 +1,115 @@
 ﻿@page "/"
 
-<PageTitle>Home</PageTitle>
+<PageTitle>Dashboard | CodeScope</PageTitle>
 
-<h1>Hello, world!</h1>
+<div class="dashboard">
 
-Welcome to your new app.
+    <div class="dashboard-header">
+        <div>
+            <h1>Dashboard</h1>
+            <p>Welcome to your CodeScope workspace.</p>
+        </div>
+
+        <a href="/analyze" class="btn btn-primary">
+            <i class="bi bi-plus-lg me-2"></i>
+            New Analysis
+        </a>
+    </div>
+
+    <div class="stats-grid">
+
+        <div class="stat-card">
+            <div class="stat-icon blue">
+                <i class="bi bi-graph-up"></i>
+            </div>
+            <div>
+                <h2>--</h2>
+                <p>Total Analyses</p>
+            </div>
+        </div>
+
+        <div class="stat-card">
+            <div class="stat-icon purple">
+                <i class="bi bi-clock-history"></i>
+            </div>
+            <div>
+                <h2>--</h2>
+                <p>Recent Analyses</p>
+            </div>
+        </div>
+
+        <div class="stat-card">
+            <div class="stat-icon green">
+                <i class="bi bi-check-circle"></i>
+            </div>
+            <div>
+                <h2>--</h2>
+                <p>API Status</p>
+            </div>
+        </div>
+
+    </div>
+
+    <div class="dashboard-content">
+
+        <div class="content-card">
+            <div class="card-header">
+                <div>
+                    <h3>Quick Actions</h3>
+                    <p>Start working with CodeScope</p>
+                </div>
+            </div>
+
+            <div class="quick-actions">
+
+                <a href="/analyze" class="action-item">
+                    <div class="action-icon">
+                        <i class="bi bi-code-slash"></i>
+                    </div>
+                    <div>
+                        <h4>Analyze Code</h4>
+                        <p>Analyze your C# source code using Roslyn.</p>
+                    </div>
+                    <i class="bi bi-arrow-right action-arrow"></i>
+                </a>
+
+                <a href="/analyses" class="action-item">
+                    <div class="action-icon">
+                        <i class="bi bi-clock-history"></i>
+                    </div>
+                    <div>
+                        <h4>Analysis History</h4>
+                        <p>Browse and manage your previous analyses.</p>
+                    </div>
+                    <i class="bi bi-arrow-right action-arrow"></i>
+                </a>
+
+            </div>
+        </div>
+
+        <div class="content-card">
+            <div class="card-header">
+                <div>
+                    <h3>About CodeScope</h3>
+                    <p>Your C# code analysis workspace</p>
+                </div>
+            </div>
+
+            <p class="about-text">
+                CodeScope is a code analysis platform powered by
+                Microsoft Roslyn. It examines C# source code and
+                identifies classes, methods, relationships,
+                dependencies and other code structures.
+            </p>
+
+            <div class="technology-tags">
+                <span> C# </span>
+                <span> Roslyn </span>
+                <span> ASP.NET Core </span>
+                <span> .NET 10 </span>
+            </div>
+        </div>
+
+    </div>
+
+</div>
